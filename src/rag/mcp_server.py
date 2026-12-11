@@ -41,7 +41,9 @@ def _build_server() -> FastMCP:
     ) -> dict:
         """Hybrid search over chunks and insights. Returns a dict with ``chunks`` and ``insights`` ranked lists.
 
-        ``filters`` restricts results by source metadata: a string value matches exactly, a list matches any of its values, different keys are AND-ed (for example ``{"source": ["Nate B Jones", "Latent Space"], "kind": "youtube"}``). ``date_from`` / ``date_to`` (``YYYY-MM-DD``, inclusive) bound the ``date`` metadata; sources without a date are excluded when either is set. Use ``list_metadata_facets`` to see the available values.
+        ``filters`` restricts results by source metadata: a string value matches exactly, a list matches any of its values, different keys are AND-ed (for example ``{"source": ["Nate B Jones", "Latent Space"], "kind": "youtube"}``). ``date_from`` / ``date_to`` (``YYYY-MM-DD``, inclusive) bound the ``date`` metadata; sources without a date are excluded when either is set. Use ``list_metadata_facets`` to see the available values. The value ``"(none)"`` matches sources that lack the key.
+
+        ``min_score`` defaults to 0.7, which excludes most hybrid-search results; pass ``0`` to keep every match in the filtered scope.
         """
         from rag.retrieval import hybrid_search
 
@@ -89,7 +91,7 @@ def _build_server() -> FastMCP:
     ) -> dict:
         """Graph-aware retrieval. Returns ``retrieval_results`` (root + related chunks) and ``insights``.
 
-        ``filters`` restricts results by source metadata: a string value matches exactly, a list matches any of its values, different keys are AND-ed (for example ``{"source": ["Nate B Jones", "Latent Space"], "kind": "youtube"}``). ``date_from`` / ``date_to`` (``YYYY-MM-DD``, inclusive) bound the ``date`` metadata; sources without a date are excluded when either is set. Use ``list_metadata_facets`` to see the available values.
+        ``filters`` restricts results by source metadata: a string value matches exactly, a list matches any of its values, different keys are AND-ed (for example ``{"source": ["Nate B Jones", "Latent Space"], "kind": "youtube"}``). ``date_from`` / ``date_to`` (``YYYY-MM-DD``, inclusive) bound the ``date`` metadata; sources without a date are excluded when either is set. Use ``list_metadata_facets`` to see the available values. The value ``"(none)"`` matches sources that lack the key.
         """
         from rag.retrieval import retrieve as do_retrieve
 
@@ -166,18 +168,62 @@ def _build_server() -> FastMCP:
     def list_sources(
         limit: int = 20,
         offset: int = 0,
-        metadata: Optional[list[str]] = None,
+        filters: Optional[dict[str, Any]] = None,
+        source_ids: Optional[list[str]] = None,
         q: Optional[str] = None,
+        metadata: Optional[list[str]] = None,
     ) -> dict:
-        """List recent sources. ``metadata`` entries are ``key:value`` filter strings."""
+        """List sources (documents), newest first, one page at a time. Returns ``sources``, the ``total`` that match, ``limit`` and ``offset``; page by raising ``offset`` by ``limit``. ``limit`` is 1-100.
+
+        ``filters`` restricts results by source metadata: a string value matches exactly, a list matches any of its values, different keys are AND-ed (for example ``{"source": ["Nate B Jones", "Latent Space"], "kind": "youtube"}``). ``date_from`` / ``date_to`` (``YYYY-MM-DD``, inclusive) bound the ``date`` metadata; sources without a date are excluded when either is set. The value ``"(none)"`` matches sources that lack the key. Use ``list_metadata_facets`` to see the available values. ``source_ids`` restricts to those source UUIDs. ``q`` is a text match on name, file name or any metadata value (``key:value`` matches one key). ``metadata`` (a list of ``key:value`` strings) is the older spelling of ``filters``; both may be given. Each source has its metadata (``title``, ``source``, ``kind``, ``date``, ...) and ``insight_count``. Use ``get_source`` for a document's text, ``list_chunks`` for its chunks and ``list_insights`` for its insights.
+        """
+        from rag.source_filters import filters_from_pairs, merge_filters
         from rag.sources import list_recent_sources
 
-        parsed_filters: list[tuple[str, str]] = []
-        for item in metadata or []:
-            key, sep, value = item.partition(":")
-            if sep and key and value:
-                parsed_filters.append((key.strip(), value.strip()))
-        return list_recent_sources(limit=limit, offset=offset, metadata_filters=parsed_filters, q=q)
+        scope = merge_filters(filters, filters_from_pairs(metadata, strict=False))
+        return list_recent_sources(
+            limit=limit, offset=offset, filters=scope or None, source_ids=source_ids or None, q=q
+        )
+
+    @mcp.tool()
+    def list_chunks(
+        limit: int = 20,
+        offset: int = 0,
+        filters: Optional[dict[str, Any]] = None,
+        source_ids: Optional[list[str]] = None,
+    ) -> dict:
+        """Page through the searchable chunks of the sources in scope: newest source first, each source's chunks in reading order. Returns ``chunks`` (``chunk_id``, ``source_id``, ``chunk_index``, ``token_count``, ``content``, ``source_metadata``), the ``total`` in scope, ``limit`` and ``offset``. ``limit`` is 1-100; chunks are long, so use a small ``limit`` when context is tight. Pass one ``source_ids`` entry to read a single document chunk by chunk.
+
+        ``filters`` restricts results by source metadata: a string value matches exactly, a list matches any of its values, different keys are AND-ed (for example ``{"source": ["Nate B Jones", "Latent Space"], "kind": "youtube"}``). ``date_from`` / ``date_to`` (``YYYY-MM-DD``, inclusive) bound the ``date`` metadata; sources without a date are excluded when either is set. The value ``"(none)"`` matches sources that lack the key. Use ``list_metadata_facets`` to see the available values.
+        """
+        from rag.sources import list_chunks as _list_chunks
+
+        return _list_chunks(filters=filters or None, source_ids=source_ids or None, limit=limit, offset=offset)
+
+    @mcp.tool()
+    def list_insights(
+        limit: int = 20,
+        offset: int = 0,
+        filters: Optional[dict[str, Any]] = None,
+        source_ids: Optional[list[str]] = None,
+    ) -> dict:
+        """Page through the insights extracted from the sources in scope, newest first. Returns ``insights`` (``insight_id``, ``insight``, ``topics``, and the in-scope ``sources`` each came from), the ``total`` in scope, ``limit`` and ``offset``. ``limit`` is 1-100.
+
+        ``filters`` restricts results by source metadata: a string value matches exactly, a list matches any of its values, different keys are AND-ed (for example ``{"source": ["Nate B Jones", "Latent Space"], "kind": "youtube"}``). ``date_from`` / ``date_to`` (``YYYY-MM-DD``, inclusive) bound the ``date`` metadata; sources without a date are excluded when either is set. The value ``"(none)"`` matches sources that lack the key. Use ``list_metadata_facets`` to see the available values.
+        """
+        from rag.sources import list_insights as _list_insights
+
+        return _list_insights(filters=filters or None, source_ids=source_ids or None, limit=limit, offset=offset)
+
+    @mcp.tool()
+    def get_source(source_id: str, max_chars: Optional[int] = None) -> dict:
+        """Get one source: its metadata and full markdown text (``markdown_content``). ``max_chars`` cuts the text for long transcripts; ``markdown_chars`` is the full length and ``truncated`` says whether it was cut. Find source ids with ``list_sources``."""
+        from rag.sources import get_source_detail, truncate_source_detail
+
+        detail = get_source_detail(source_id)
+        if detail is None:
+            raise ValueError(f"Source not found: {source_id}")
+        return truncate_source_detail(detail, max_chars)
 
     @mcp.tool()
     def source_insights(source_id: str) -> dict:
@@ -284,22 +330,18 @@ def _build_server() -> FastMCP:
         return _ws_row_to_dict(row, _json)
 
     @mcp.tool()
-    def list_metadata_facets() -> dict:
-        """List metadata facet counts for kind, author, source, domain across all sources. Read-only."""
-        from rag.db import get_connection
+    def list_metadata_facets(
+        filters: Optional[dict[str, Any]] = None,
+        source_ids: Optional[list[str]] = None,
+        keys: Optional[list[str]] = None,
+    ) -> dict:
+        """List the metadata values you can filter on, with how many sources carry each, plus the ``date_range`` (``min``, ``max``, ``dated``, ``undated``) of the sources in scope. Read-only.
 
-        facet_keys = ["kind", "author", "source", "domain"]
-        result: dict[str, list[dict]] = {}
-        with get_connection() as conn:
-            for key in facet_keys:
-                rows = conn.execute(
-                    """SELECT COALESCE(metadata->>%s, '(none)') AS value, count(*) AS cnt
-                       FROM sources WHERE deleted_at IS NULL
-                       GROUP BY 1 ORDER BY cnt DESC""",
-                    (key,),
-                ).fetchall()
-                result[key] = [{"value": r[0], "count": r[1]} for r in rows]
-        return {"facets": result}
+        Without arguments it covers the whole library for ``kind``, ``source``, ``domain``, ``author``, ``show``, ``substack`` and ``publisher``. ``keys`` picks other metadata keys or fewer of them. With ``filters`` / ``source_ids`` every key is counted against the selections on the *other* keys, so ``{"kind": "youtube"}`` leaves only YouTube channels under ``source``. ``filters`` restricts results by source metadata: a string value matches exactly, a list matches any of its values, different keys are AND-ed (for example ``{"source": ["Nate B Jones", "Latent Space"], "kind": "youtube"}``). ``date_from`` / ``date_to`` (``YYYY-MM-DD``, inclusive) bound the ``date`` metadata; sources without a date are excluded when either is set. The value ``"(none)"`` matches sources that lack the key.
+        """
+        from rag.sources import get_metadata_facets
+
+        return get_metadata_facets(filters or None, source_ids=source_ids or None, keys=keys or None)
 
     return mcp
 

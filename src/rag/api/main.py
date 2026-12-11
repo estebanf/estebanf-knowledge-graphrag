@@ -14,7 +14,9 @@ from rag.api.routes.auth import (
     build_router as build_auth_router,
     install_default_session_resolver,
 )
+from rag.api.routes.chunks import router as chunks_router
 from rag.api.routes.community import router as community_router
+from rag.api.routes.insights import router as insights_router
 from rag.api.routes.ingest import router as ingest_router
 from rag.api.routes.jobs import router as jobs_router
 from rag.api.routes.prepare import router as prepare_router
@@ -134,6 +136,8 @@ def create_app() -> FastAPI:
     app.include_router(answer_router, dependencies=gated)
     app.include_router(answers_router, dependencies=gated)
     app.include_router(sources_router, dependencies=gated)
+    app.include_router(chunks_router, dependencies=gated)
+    app.include_router(insights_router, dependencies=gated)
     app.include_router(community_router, dependencies=gated)
     app.include_router(themes_router, dependencies=gated)
     app.include_router(answers_router, dependencies=gated)

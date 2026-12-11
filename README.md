@@ -285,7 +285,7 @@ The embedding dimension is fixed at 4096 by the Postgres schema (`vector(4096)` 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `SEARCH_DEFAULT_LIMIT` | `10` | Default `rag search --limit` value. |
-| `SEARCH_MIN_SCORE` | `0.7` | Default minimum score for `rag search`. |
+| `SEARCH_MIN_SCORE` | `0.7` | Default minimum score for `rag search` and the MCP `search` tool. 0.7 excludes most hybrid-search results; pass `--min-score 0` / `min_score=0` to keep every match. |
 
 ### Retrieval defaults and tunables
 
@@ -500,6 +500,9 @@ The backend mounts an MCP (Model Context Protocol) server at `/mcp` using Stream
 | `retrieve`        | `POST /api/retrieve`        |
 | `community`       | `POST /api/community`       |
 | `list_sources`    | `GET  /api/sources`         |
+| `get_source`      | `GET  /api/sources/{id}`    |
+| `list_chunks`     | `GET  /api/chunks`          |
+| `list_insights`   | `GET  /api/insights`        |
 | `source_insights` | `GET  /api/sources/{id}/insights` |
 | `list_community_runs` | `GET  /api/community/runs` |
 | `get_community_run`   | `GET  /api/community/runs/{id}` |
@@ -511,13 +514,15 @@ The backend mounts an MCP (Model Context Protocol) server at `/mcp` using Stream
 | `get_working_set`     | `GET  /api/working-sets/{id}` |
 | `list_metadata_facets` | `GET  /api/sources/facets` |
 
+`list_sources`, `list_chunks`, `list_insights`, `list_metadata_facets`, `search` and `retrieve` take the same `filters` object (see [Source metadata filters](#source-metadata-filters)) and `source_ids`; the three listing tools also take `limit` (1-100) and `offset` and return the `total` that match. `get_source` takes `max_chars` to cut long transcripts. Each tool's description in the MCP tool list repeats this, so a client sees it without the README.
+
 Connect from a compatible client (e.g. Claude Desktop, Claude Code) with the URL `https://your-server/mcp/` and `Authorization: Bearer <token>`. Quick probe:
 
 ```bash
 venv/bin/python scripts/mcp_probe.py --server https://your-server --api-key TOKEN
 ```
 
-The MCP server reuses the same `data/api_keys.toml` file as the REST API; any valid key is accepted and scopes are not checked. All 14 tools are read-only: ingest, jobs, and worker management are deliberately not exposed via MCP — use the CLI for those.
+The MCP server reuses the same `data/api_keys.toml` file as the REST API; any valid key is accepted and scopes are not checked. All 17 tools are read-only: ingest, jobs, and worker management are deliberately not exposed via MCP — use the CLI for those.
 
 ## Ingestion
 
@@ -693,11 +698,33 @@ At the end of every job, the worker compares each stage's actual `duration_ms` a
 
 ## Source Operations
 
-List active sources:
+List sources, newest first, one page at a time, with the same filters search and retrieve take:
 
 ```bash
-venv/bin/rag sources list
+venv/bin/rag sources list                                    # newest 20
+venv/bin/rag sources list --limit 50 --offset 50             # page 2 of 50
+venv/bin/rag sources list --filter kind=youtube --filter source="Latent Space" --filter source="Nate B Jones" --since 2026-11-27
+venv/bin/rag sources list --filter source=(none)             # sources with no `source`
+venv/bin/rag sources list --json                             # the JSON the API and the MCP list_sources tool return
 ```
+
+- `--filter key=value` (repeatable; a repeated key matches any of its values, different keys are AND-ed), `--since` / `--until` (`YYYY-MM-DD`, on the `date` metadata) and `--source-id` are the options of `search` and `retrieve` (see [Source metadata filters](#source-metadata-filters))
+- `--query, -q` adds a text match on the name, file name and metadata values
+- `--limit, -n` (1-100, default 20) and `--offset` page the result; the footer shows the range and the `total`
+
+Browse the values you can filter on, and the chunks and insights behind a filter:
+
+```bash
+venv/bin/rag sources facets                                  # values and counts for kind, source, domain, author, show, substack, publisher + the date range
+venv/bin/rag sources facets --filter kind=youtube --key source   # only YouTube channels
+venv/bin/rag chunks list --source-id <source_id> --limit 50  # read one document chunk by chunk
+venv/bin/rag chunks list --filter source="Latent Space" --since 2026-11-27 --json
+venv/bin/rag insights list --filter kind=youtube --limit 20 --offset 20
+```
+
+- `chunks list` and `insights list` take the same scope, paging and `--json` options as `sources list` and need the API (`rag configure`)
+- chunks come newest source first, each source in reading order; `--json` carries the full chunk text, so keep `--limit` small when piping it into a model
+- an insight can come from several sources: `--json` lists each in-scope source and chunk
 
 Inspect one source:
 
@@ -707,7 +734,7 @@ venv/bin/rag source <source_id>
 ```
 
 - `sources get` prints metadata plus a markdown preview
-- `source` prints the full stored markdown only
+- `source` prints the full stored markdown only; `--max-chars N` cuts it and `--json` prints the record the MCP `get_source` tool returns (`markdown_content`, `markdown_chars`, `truncated`, metadata)
 
 List insights for a source:
 
@@ -737,7 +764,17 @@ List recent sources:
 GET /api/sources?limit=20&offset=0
 ```
 
-The response includes `sources`, `total`, `limit`, and `offset` for frontend pagination. Add repeated `metadata=key:value` query parameters to filter by metadata attributes. Values of the same key are OR'd (any of these channels) and different keys are AND'd (kind `youtube` and one of those channels); the value `(none)` matches sources that lack the key.
+The response includes `sources`, `total`, `limit`, and `offset`; page by raising `offset` by `limit` (`limit` is 1-100). Narrow the list with the same scope the search endpoints use:
+
+```text
+GET /api/sources?filter=kind:youtube&filter=source:Latent Space&filter=source:Nate B Jones&date_from=2026-11-27&date_to=2026-12-10&source_id=<uuid>
+```
+
+- `filter=key:value` is repeatable: a repeated key matches any of its values, different keys are AND-ed, and the value `(none)` matches sources without the key. Only the first `:` splits, so values may contain colons (`source:The AI Daily Brief: Artificial Intelligence News`)
+- `date_from` / `date_to` are inclusive `YYYY-MM-DD` bounds on the `date` metadata (sources without a valid date never match)
+- `source_id` (repeatable) restricts to those source UUIDs
+- `metadata=key:value` is the older spelling of `filter` and is still accepted (malformed entries are ignored there)
+- malformed filters, dates, UUIDs or paging values return `422` with the reason
 
 Add `q` for fuzzy metadata search:
 
@@ -748,7 +785,7 @@ GET /api/sources?q=title:quarterly&limit=5
 
 - `q=value` matches any metadata value, `name`, or `file_name` using `ILIKE '%value%'`
 - `q=key:value` restricts the search to the given metadata key
-- `q` is AND-ed with any `metadata=` exact filters
+- `q` is AND-ed with the filters above
 
 Fetch one source's markdown:
 
@@ -761,6 +798,18 @@ Fetch insights linked to one source's chunks:
 ```text
 GET /api/sources/{source_id}/insights
 ```
+
+`GET /api/sources/{source_id}?max_chars=N` cuts the markdown to `N` characters; the response then reports `markdown_chars` and `truncated`.
+
+Page through chunks and insights across all sources that match a filter. Both take the scope, `limit` and `offset` of `GET /api/sources` and return `total`:
+
+```text
+GET /api/chunks?filter=source:Latent Space&date_from=2026-11-27&limit=50&offset=0
+GET /api/insights?filter=kind:youtube&limit=20&offset=20
+```
+
+- `/api/chunks` returns `chunks` (`chunk_id`, `source_id`, `chunk_index`, `parent_chunk_id`, `token_count`, `content`, `source_metadata`): newest source first, each source in reading order. The pool is the one search draws from (non-deleted chunks of completed jobs)
+- `/api/insights` returns `insights` (`insight_id`, `insight`, `topics`, `created_at`, and the in-scope `sources` each one came from), newest first; an insight appears once even when several sources produced it
 
 Return source IDs for the last N sources, or for sources since a date:
 
@@ -917,7 +966,24 @@ venv/bin/rag retrieve "what is new in agent tooling?" \
   --filter source="AI Policy Perspectives" --since 2026-11-27
 ```
 
-Importers set `source` (the channel's display name, the Substack publication name or the paper publisher), `date` (`YYYY-MM-DD`) and `kind`; `domain` is chosen by the model. `GET /api/sources/facets` and the MCP `list_metadata_facets` tool list the values in use. Very selective filters make Postgres scan the matching chunks exactly; a broad filter on a large corpus still goes through the HNSW index, which returns at most `hnsw.ef_search` candidates before the filter applies, so it can return fewer results than asked for.
+The same scope drives every way of listing the library, so a client can browse what a search would see:
+
+| Need | CLI | MCP tool | REST |
+| ---- | --- | -------- | ---- |
+| List sources, paged | `rag sources list` | `list_sources` | `GET /api/sources` |
+| Read one document | `rag source <id>` | `get_source` | `GET /api/sources/{id}` |
+| Page through chunks | `rag chunks list` | `list_chunks` | `GET /api/chunks` |
+| Page through insights | `rag insights list` | `list_insights` | `GET /api/insights` |
+| List filterable values | `rag sources facets` | `list_metadata_facets` | `GET /api/sources/facets` |
+| Search / retrieve | `rag search`, `rag retrieve` | `search`, `retrieve` | `POST /api/search`, `/api/retrieve` |
+
+A listing's `total` equals the number of sources (or chunks, or insights) a search with the same filters can draw from. `tests/test_surface_parity.py` fails when one surface loses a scope or paging option.
+
+The value `(none)` matches sources that lack the key (`{"source": "(none)"}`, `--filter source=(none)`); it is how the facet listing shows them and can be mixed into a list.
+
+`rag search --min-score` defaults to `SEARCH_MIN_SCORE` (0.7), which is high for hybrid-search scores and can leave a filtered search empty. Pass `--min-score 0` (MCP: `min_score=0`) to see every match in the filtered scope.
+
+\1, the Substack publication name or the paper publisher), `date` (`YYYY-MM-DD`) and `kind`; `domain` is chosen by the model. `GET /api/sources/facets` and the MCP `list_metadata_facets` tool list the values in use. Very selective filters make Postgres scan the matching chunks exactly; a broad filter on a large corpus still goes through the HNSW index, which returns at most `hnsw.ef_search` candidates before the filter applies, so it can return fewer results than asked for.
 
 ## Retrieval
 
@@ -1175,10 +1241,23 @@ rag answers show <answer_id>
 #### `rag sources facets`
 
 ```bash
-rag sources facets
-# Returns distinct values with counts for kind, author, source, domain metadata keys
+rag sources facets                                    # kind, source, domain, author, show, substack, publisher + date range
+rag sources facets --filter kind=youtube --key source # only YouTube channels, counted within kind=youtube
+rag sources facets --json
 # Each key includes an explicit (none) bucket for sources missing the key.
 ```
+
+Options: `--filter`, `--since`, `--until`, `--source-id` (the scope), `--key` (repeatable; any metadata key, default the list above) and `--json`. With a scope, every key is counted against the selections on the *other* keys.
+
+#### `rag sources list`, `rag chunks list`, `rag insights list`
+
+```bash
+rag sources list [--filter K=V]... [--since D] [--until D] [--source-id ID]... [--query TEXT] [--limit N] [--offset N] [--json]
+rag chunks list  [--filter K=V]... [--since D] [--until D] [--source-id ID]... [--limit N] [--offset N] [--json]
+rag insights list [--filter K=V]... [--since D] [--until D] [--source-id ID]... [--limit N] [--offset N] [--json]
+```
+
+See [Source Operations](#source-operations) for examples.
 
 ### REST API
 
@@ -1219,10 +1298,12 @@ Answers are saved with denormalized evidence snapshots (source_id, source_name, 
 #### Source Facets
 
 ```text
-GET /api/sources/facets            → {facets: {kind: [{value, count}], ...}}  (optional repeated `metadata=key:value`: each facet is counted against the other keys' selections, so choosing `kind:youtube` leaves only YouTube channels under `source`)
+GET /api/sources/facets   → {facets: {kind: [{value, count}], ...}, date_range: {min, max, dated, undated}}
 ```
 
-Returns distinct values with counts for `kind`, `author`, `source`, `domain` metadata keys over non-deleted sources. Each key includes an explicit `(none)` bucket for sources missing the key.
+Which metadata values exist, with how many non-deleted sources carry each. By default it lists `kind`, `source`, `domain`, `author`, `show`, `substack` and `publisher`; repeat `key=<metadata key>` to list other keys or fewer. Each key includes an explicit `(none)` bucket for sources missing the key. `date_range` summarises the `date` metadata of the sources in scope (earliest, latest, how many have a valid date and how many do not) instead of listing one value per day.
+
+It takes the scope of `GET /api/sources` (`filter`, `date_from`, `date_to`, `source_id`). With a scope, each key is counted against the selections on the other keys, so `filter=kind:youtube` leaves only YouTube channels under `source`; `date_range` covers the whole scope.
 
 ## Community
 

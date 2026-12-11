@@ -4,6 +4,8 @@ A filter is a mapping of metadata key to value:
 
 * ``{"kind": "youtube"}``: exact match (the original form).
 * ``{"source": ["Nate B Jones", "Latent Space"]}``: any of the values (OR).
+* ``{"source": "(none)"}``: sources that have no value for the key (this is how
+  the facet listing shows them; it can be mixed into a list).
 * Different keys combine with AND.
 * ``date_from`` / ``date_to``: inclusive ``YYYY-MM-DD`` bounds on the ``date``
   metadata key. Sources without a valid ``date`` never match when either bound
@@ -21,6 +23,7 @@ DATE_KEY = "date"
 DATE_FROM = "date_from"
 DATE_TO = "date_to"
 RESERVED_KEYS = (DATE_FROM, DATE_TO)
+NONE_VALUE = "(none)"
 
 # Stored dates are strict YYYY-MM-DD strings, so string comparison orders them.
 # The regex guard keeps a malformed stored value from matching a range.
@@ -81,15 +84,67 @@ def source_filter_conditions(
     for key, value in normalized.items():
         if key in RESERVED_KEYS:
             continue
-        if len(value) == 1:
-            conditions.append(f"{alias}.metadata ->> %s = %s")
-            params.extend([key, value[0]])
-        else:
-            conditions.append(f"{alias}.metadata ->> %s = ANY(%s)")
-            params.extend([key, value])
+        explicit = [v for v in value if v != NONE_VALUE]
+        clauses: list[str] = []
+        clause_params: list[object] = []
+        if len(explicit) == 1:
+            clauses.append(f"{alias}.metadata ->> %s = %s")
+            clause_params.extend([key, explicit[0]])
+        elif explicit:
+            clauses.append(f"{alias}.metadata ->> %s = ANY(%s)")
+            clause_params.extend([key, explicit])
+        if NONE_VALUE in value:
+            clauses.append(f"({alias}.metadata ->> %s) IS NULL")
+            clause_params.append(key)
+        conditions.append(clauses[0] if len(clauses) == 1 else "(" + " OR ".join(clauses) + ")")
+        params.extend(clause_params)
     for key, operator in ((DATE_FROM, ">="), (DATE_TO, "<=")):
         if key in normalized:
             conditions.append(f"{alias}.metadata ->> '{DATE_KEY}' ~ %s")
             conditions.append(f"{alias}.metadata ->> '{DATE_KEY}' {operator} %s")
             params.extend([_ISO_DATE_SQL, normalized[key]])
     return conditions, params
+
+
+def merge_filters(*maps: Mapping[str, Any] | None) -> dict[str, Any]:
+    """Combine filter maps: values of one key are unioned, date bounds take the last one given."""
+    merged: dict[str, Any] = {}
+    for current in maps:
+        for key, value in normalize_filters(current).items():
+            if key in RESERVED_KEYS:
+                merged[key] = value
+            else:
+                seen = merged.setdefault(key, [])
+                seen.extend(v for v in value if v not in seen)
+    return merged
+
+
+def filters_from_pairs(
+    items: list[str] | None,
+    *,
+    separator: str = ":",
+    strict: bool = True,
+    date_from: str | None = None,
+    date_to: str | None = None,
+) -> dict[str, Any]:
+    """Build a filter map from ``key<sep>value`` strings plus optional date bounds.
+
+    Splitting happens on the first separator only, so values may contain it
+    ("The AI Daily Brief: Artificial Intelligence News"). A repeated key becomes
+    a list of alternatives. With ``strict=False`` malformed items are skipped.
+    """
+    grouped: dict[str, list[str]] = {}
+    for item in items or []:
+        key, found, value = item.partition(separator)
+        key, value = key.strip(), value.strip()
+        if not found or not key or not value:
+            if strict:
+                raise ValueError(f"filter {item!r} must look like key{separator}value")
+            continue
+        grouped.setdefault(key, []).append(value)
+    filters: dict[str, Any] = {k: v[0] if len(v) == 1 else v for k, v in grouped.items()}
+    if date_from:
+        filters[DATE_FROM] = date_from
+    if date_to:
+        filters[DATE_TO] = date_to
+    return normalize_filters(filters)

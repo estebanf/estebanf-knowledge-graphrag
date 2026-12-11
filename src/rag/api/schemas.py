@@ -135,6 +135,8 @@ class SourceDetail(BaseModel):
     storage_path: str
     metadata: dict[str, Any]
     markdown_content: str
+    markdown_chars: Optional[int] = None
+    truncated: Optional[bool] = None
 
 
 class SourceSummary(BaseModel):
@@ -149,6 +151,45 @@ class SourceSummary(BaseModel):
 
 class SourceListResponse(BaseModel):
     sources: list[SourceSummary]
+    total: int
+    limit: int
+    offset: int
+
+
+class ChunkListItem(BaseModel):
+    chunk_id: str
+    source_id: str
+    chunk_index: Optional[int] = None
+    parent_chunk_id: Optional[str] = None
+    token_count: Optional[int] = None
+    content: str
+    source_metadata: dict[str, Any]
+
+
+class ChunkListResponse(BaseModel):
+    chunks: list[ChunkListItem]
+    total: int
+    limit: int
+    offset: int
+
+
+class InsightListSource(BaseModel):
+    source_id: str
+    chunk_id: str
+    chunk_index: Optional[int] = None
+    source_metadata: dict[str, Any]
+
+
+class InsightListItem(BaseModel):
+    insight_id: str
+    insight: str
+    created_at: Optional[datetime] = None
+    topics: list[str]
+    sources: list[InsightListSource]
+
+
+class InsightListResponse(BaseModel):
+    insights: list[InsightListItem]
     total: int
     limit: int
     offset: int

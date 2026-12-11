@@ -135,16 +135,63 @@ class RagClient:
 
     # --- sources ---------------------------------------------------------------
 
-    def list_sources(self, *, limit: int = 20, offset: int = 0, metadata: list[str] | None = None, q: str | None = None) -> dict:
+    @staticmethod
+    def _scope_params(filters: dict | None, source_ids: list[str] | None) -> list[tuple[str, str]]:
+        """Query parameters for a metadata scope given as the same dict search takes."""
+        from rag.source_filters import RESERVED_KEYS, normalize_filters
+
+        params: list[tuple[str, str]] = []
+        for key, value in normalize_filters(filters).items():
+            if key in RESERVED_KEYS:
+                params.append((key, value))
+            else:
+                params.extend(("filter", f"{key}:{v}") for v in value)
+        params.extend(("source_id", sid) for sid in source_ids or [])
+        return params
+
+    def list_sources(
+        self,
+        *,
+        limit: int = 20,
+        offset: int = 0,
+        metadata: list[str] | None = None,
+        q: str | None = None,
+        filters: dict | None = None,
+        source_ids: list[str] | None = None,
+    ) -> dict:
         params: list[tuple[str, str]] = [("limit", str(limit)), ("offset", str(offset))]
         for item in metadata or []:
             params.append(("metadata", item))
+        params.extend(self._scope_params(filters, source_ids))
         if q:
             params.append(("q", q))
         return self._get_json("/api/sources", params=params)
 
-    def get_source(self, source_id: str) -> dict:
-        return self._get_json(f"/api/sources/{source_id}")
+    def list_chunks(
+        self,
+        *,
+        limit: int = 20,
+        offset: int = 0,
+        filters: dict | None = None,
+        source_ids: list[str] | None = None,
+    ) -> dict:
+        params = [("limit", str(limit)), ("offset", str(offset)), *self._scope_params(filters, source_ids)]
+        return self._get_json("/api/chunks", params=params)
+
+    def list_insights(
+        self,
+        *,
+        limit: int = 20,
+        offset: int = 0,
+        filters: dict | None = None,
+        source_ids: list[str] | None = None,
+    ) -> dict:
+        params = [("limit", str(limit)), ("offset", str(offset)), *self._scope_params(filters, source_ids)]
+        return self._get_json("/api/insights", params=params)
+
+    def get_source(self, source_id: str, *, max_chars: int | None = None) -> dict:
+        params = [("max_chars", str(max_chars))] if max_chars is not None else None
+        return self._get_json(f"/api/sources/{source_id}", params=params)
 
     def source_insights(self, source_id: str) -> dict:
         return self._get_json(f"/api/sources/{source_id}/insights")
@@ -328,5 +375,13 @@ class RagClient:
 
     # --- facets ----------------------------------------------------------------
 
-    def get_facets(self) -> dict:
-        return self._get_json("/api/sources/facets")
+    def get_facets(
+        self,
+        *,
+        filters: dict | None = None,
+        source_ids: list[str] | None = None,
+        keys: list[str] | None = None,
+    ) -> dict:
+        params = self._scope_params(filters, source_ids)
+        params.extend(("key", k) for k in keys or [])
+        return self._get_json("/api/sources/facets", params=params)

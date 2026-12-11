@@ -225,7 +225,7 @@ def test_sources_list_endpoint_returns_recent_sources(mock_list_recent_sources):
     assert response.json()["total"] == 32
     assert response.json()["limit"] == 20
     assert response.json()["offset"] == 20
-    mock_list_recent_sources.assert_called_once_with(limit=20, offset=20, metadata_filters=[], q=None)
+    mock_list_recent_sources.assert_called_once_with(limit=20, offset=20, filters={}, source_ids=None, q=None)
 
 
 @patch("rag.api.routes.sources.list_recent_sources")
@@ -238,7 +238,8 @@ def test_sources_list_endpoint_accepts_metadata_filters(mock_list_recent_sources
     mock_list_recent_sources.assert_called_once_with(
         limit=20,
         offset=0,
-        metadata_filters=[("kind", "report"), ("source", "Gartner")],
+        filters={"kind": ["report"], "source": ["Gartner"]},
+        source_ids=None,
         q=None,
     )
 
@@ -253,7 +254,8 @@ def test_sources_list_endpoint_passes_q_to_list_recent_sources(mock_list_recent_
     mock_list_recent_sources.assert_called_once_with(
         limit=20,
         offset=0,
-        metadata_filters=[],
+        filters={},
+        source_ids=None,
         q="climate",
     )
 
@@ -268,7 +270,8 @@ def test_sources_list_endpoint_passes_key_value_q(mock_list_recent_sources):
     mock_list_recent_sources.assert_called_once_with(
         limit=20,
         offset=0,
-        metadata_filters=[],
+        filters={},
+        source_ids=None,
         q="title:quarterly",
     )
 

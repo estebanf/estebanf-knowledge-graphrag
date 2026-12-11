@@ -1,13 +1,20 @@
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
 
 from rag.api.schemas import SourceDetail, SourceInsightsResponse, SourceListResponse
+from rag.api.scope import Scope, run_listing, scope_params
 from rag.db import get_connection
 from rag.graph_db import get_graph_driver
 from rag.ingestion import _write_audit_log, delete_source_artifacts
-from rag.sources import get_metadata_facets, get_source_detail, list_recent_sources, list_source_insights
+from rag.sources import (
+    get_metadata_facets,
+    get_source_detail,
+    list_recent_sources,
+    list_source_insights,
+    truncate_source_detail,
+)
 from rag.storage import delete_stored_file
 
 
@@ -15,26 +22,41 @@ router = APIRouter(prefix="/api/sources", tags=["sources"])
 
 
 @router.get("/facets")
-def get_facets(metadata: list[str] = Query(default_factory=list)) -> dict:
-    """Facet value counts. With ``metadata=key:value`` selections each facet is
-    counted against the other keys' selections (same-key values are OR'd)."""
-    parsed = [_parse_metadata_filter(item) for item in metadata]
-    return {"facets": get_metadata_facets([item for item in parsed if item is not None])}
+def get_facets(
+    key: list[str] = Query(
+        default_factory=list,
+        description="Metadata keys to list values for (repeatable). Default: kind, source, domain, author, show, substack, publisher.",
+    ),
+    scope: Scope = Depends(scope_params),
+) -> dict:
+    """Which metadata values can be filtered on, with source counts and the date range.
+
+    With selections each key is counted against the other keys' selections, so
+    choosing ``filter=kind:youtube`` leaves only YouTube channels under ``source``.
+    """
+    return run_listing(
+        lambda: get_metadata_facets(
+            scope.filters, source_ids=scope.source_ids or None, keys=key or None
+        )
+    )
 
 
 @router.get("", response_model=SourceListResponse)
 def get_sources(
     limit: int = Query(default=20, gt=0, le=100),
     offset: int = Query(default=0, ge=0),
-    metadata: list[str] = Query(default_factory=list),
     q: str | None = Query(default=None),
+    scope: Scope = Depends(scope_params),
 ) -> SourceListResponse:
-    metadata_filters = [_parse_metadata_filter(item) for item in metadata]
-    result = list_recent_sources(
-        limit=limit,
-        offset=offset,
-        metadata_filters=[item for item in metadata_filters if item is not None],
-        q=q,
+    """Page through sources, newest first, narrowed by metadata filters, date range, ids or text."""
+    result = run_listing(
+        lambda: list_recent_sources(
+            limit=limit,
+            offset=offset,
+            filters=scope.filters,
+            source_ids=scope.source_ids or None,
+            q=q,
+        )
     )
     return SourceListResponse(
         sources=result["sources"],
@@ -44,21 +66,15 @@ def get_sources(
     )
 
 
-def _parse_metadata_filter(value: str) -> tuple[str, str] | None:
-    key, separator, raw = value.partition(":")
-    key = key.strip()
-    raw = raw.strip()
-    if not separator or not key or not raw:
-        return None
-    return key, raw
-
-
 @router.get("/{source_id}", response_model=SourceDetail)
-def get_source(source_id: str) -> SourceDetail:
+def get_source(
+    source_id: str,
+    max_chars: int | None = Query(default=None, ge=1, description="Cut the markdown to this many characters."),
+) -> SourceDetail:
     detail = get_source_detail(source_id)
     if detail is None:
         raise HTTPException(status_code=404, detail="Source not found")
-    return SourceDetail(**detail)
+    return SourceDetail(**truncate_source_detail(detail, max_chars))
 
 
 @router.get("/{source_id}/insights", response_model=SourceInsightsResponse)

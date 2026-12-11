@@ -87,6 +87,8 @@ worker_app = typer.Typer(help="Manage background workers (server-side)")
 working_set_app = typer.Typer(help="Named collections of sources")
 themes_app = typer.Typer(help="Theme reports from community runs")
 answers_app = typer.Typer(help="Saved answers")
+chunks_app = typer.Typer(help="Browse chunks of the ingested sources")
+insights_app = typer.Typer(help="Browse insights extracted from the sources")
 app.add_typer(sources_app, name="sources")
 app.add_typer(jobs_app, name="jobs")
 app.add_typer(community_app, name="community")
@@ -95,6 +97,8 @@ app.add_typer(worker_app, name="worker")
 app.add_typer(working_set_app, name="working-set")
 app.add_typer(themes_app, name="themes")
 app.add_typer(answers_app, name="answers")
+app.add_typer(chunks_app, name="chunks")
+app.add_typer(insights_app, name="insights")
 
 
 def _use_api() -> bool:
@@ -147,6 +151,59 @@ def _parse_filters(
         filters[DATE_TO] = until
     normalize_filters(filters)
     return filters
+
+
+_FILTER_HELP = (
+    "Metadata filter key=value. Repeat a key to match any of its values; different keys are AND-ed. "
+    "Use key=(none) for sources without the key"
+)
+FilterOption = Annotated[Optional[list[str]], typer.Option("--filter", help=_FILTER_HELP)]
+SinceOption = Annotated[Optional[str], typer.Option("--since", help="Only sources dated on or after YYYY-MM-DD")]
+UntilOption = Annotated[Optional[str], typer.Option("--until", help="Only sources dated on or before YYYY-MM-DD")]
+SourceIdOption = Annotated[Optional[list[str]], typer.Option("--source-id", help="Restrict to one or more source IDs")]
+PageLimitOption = Annotated[int, typer.Option("--limit", "-n", min=1, max=100, help="Page size (1-100)")]
+PageOffsetOption = Annotated[int, typer.Option("--offset", min=0, help="Skip this many results (paging)")]
+JsonOption = Annotated[bool, typer.Option("--json", help="Print the raw JSON the API and MCP tools return")]
+
+
+def _scope_or_exit(filter: Optional[list[str]], since: Optional[str], until: Optional[str]) -> dict:
+    try:
+        return _parse_filters(filter, since, until)
+    except ValueError as e:
+        console.print(f"[red]{e}[/red]")
+        raise typer.Exit(1)
+
+
+def _print_page_footer(total: int, offset: int, shown: int) -> None:
+    if shown == 0:
+        console.print(f"[dim]No results (total {total}).[/dim]")
+        return
+    console.print(f"[dim]Showing {offset + 1}-{offset + shown} of {total}. Use --offset to see more.[/dim]")
+
+
+def _short(text: str, width: int = 100) -> str:
+    flat = " ".join((text or "").split())
+    return flat if len(flat) <= width else flat[: width - 1].rstrip() + "…"
+
+
+def _run_listing(call):
+    """Run a listing call, turning bad input into a one-line error instead of a traceback."""
+    from rag.api_client import ApiError
+
+    try:
+        return call()
+    except ValueError as e:
+        console.print(f"[red]{e}[/red]")
+        raise typer.Exit(1)
+    except ApiError as e:
+        console.print(f"[red]{e}[/red]")
+        raise typer.Exit(1)
+
+
+def _require_api(command: str) -> None:
+    if not _use_api():
+        console.print(f"[red]`rag {command}` needs the API. Run `rag configure` first.[/red]")
+        raise typer.Exit(1)
 
 
 def _get_connection():
@@ -647,7 +704,7 @@ def retrieve_command(
 def search_command(
     query: Annotated[str, typer.Argument(help="Search query")],
     limit: Annotated[int, typer.Option("--limit", "-n", help="Maximum number of results")] = settings.SEARCH_DEFAULT_LIMIT,
-    min_score: Annotated[float, typer.Option("--min-score", help="Minimum score threshold")] = settings.SEARCH_MIN_SCORE,
+    min_score: Annotated[float, typer.Option("--min-score", help="Minimum score threshold. The default (0.7) excludes most hybrid-search results; use 0 to keep every match")] = settings.SEARCH_MIN_SCORE,
     source_id: Annotated[
         Optional[list[str]],
         typer.Option("--source-id", help="Restrict search to one or more source IDs"),
@@ -718,88 +775,106 @@ def search_command(
 @app.command("source")
 def source_command(
     source_id: Annotated[str, typer.Argument(help="Source UUID")],
+    max_chars: Annotated[
+        Optional[int], typer.Option("--max-chars", min=1, help="Cut the markdown to this many characters")
+    ] = None,
+    json_output: JsonOption = False,
 ) -> None:
-    """Print the stored markdown for a source."""
+    """Print the stored markdown for a source (--json: the full record, as the MCP get_source tool returns it)."""
+    from rag.sources import truncate_source_detail
+
     if _use_api():
         from rag.api_client import ApiError
         with _get_client() as client:
             try:
-                detail = client.get_source(source_id)
+                detail = client.get_source(source_id, max_chars=max_chars)
             except ApiError as e:
                 if e.status == 404:
                     console.print(f"[red]Source not found: {source_id}[/red]")
                     raise typer.Exit(1)
                 raise
-        console.print(detail.get("markdown_content") or "", markup=False)
+    else:
+        from rag.sources import get_source_detail
+
+        detail = get_source_detail(source_id, connection_factory=_get_connection)
+        if not detail:
+            console.print(f"[red]Source not found: {source_id}[/red]")
+            raise typer.Exit(1)
+        detail = truncate_source_detail(detail, max_chars)
+
+    if json_output:
+        console.print_json(json.dumps(detail, default=str))
         return
-
-    from rag.sources import get_source_detail
-
-    detail = get_source_detail(source_id, connection_factory=_get_connection)
-    if not detail:
-        console.print(f"[red]Source not found: {source_id}[/red]")
-        raise typer.Exit(1)
-
-    console.print(detail["markdown_content"] or "", markup=False)
+    console.print(detail.get("markdown_content") or "", markup=False)
+    if detail.get("truncated"):
+        console.print(f"[dim]… truncated at {max_chars} of {detail.get('markdown_chars')} characters[/dim]")
 
 
 @sources_app.command("list")
-def sources_list() -> None:
-    """List all active sources."""
+def sources_list(
+    filter: FilterOption = None,
+    since: SinceOption = None,
+    until: UntilOption = None,
+    source_id: SourceIdOption = None,
+    query: Annotated[
+        Optional[str],
+        typer.Option("--query", "-q", help="Text match on name, file name or metadata (key:value matches one key)"),
+    ] = None,
+    limit: PageLimitOption = 20,
+    offset: PageOffsetOption = 0,
+    json_output: JsonOption = False,
+) -> None:
+    """List sources, newest first, narrowed by metadata filters and a date range.
+
+    Same filters as search and retrieve: repeat --filter for several values of one
+    key (any of them) or for different keys (all of them), e.g.
+    --filter kind=youtube --filter source="Latent Space" --filter source="Nate B Jones" --since 2026-11-27
+    """
+    filters = _scope_or_exit(filter, since, until)
     if _use_api():
         with _get_client() as client:
-            data = client.list_sources(limit=100, offset=0)
-        rows_for_api = data.get("sources", [])
-        if not rows_for_api:
-            console.print("[dim]No sources found.[/dim]")
-            return
-        table = Table(title="Sources")
-        table.add_column("ID", style="dim", no_wrap=True)
-        table.add_column("Name")
-        table.add_column("File")
-        table.add_column("Type")
-        table.add_column("Created")
-        for r in rows_for_api:
-            table.add_row(
-                r.get("source_id", ""),
-                r.get("name") or "",
-                r.get("file_name") or "",
-                r.get("file_type") or "",
-                (r.get("created_at") or "")[:19],
+            data = _run_listing(
+                lambda: client.list_sources(
+                    limit=limit, offset=offset, q=query, filters=filters or None, source_ids=source_id or None
+                )
             )
-        console.print(table)
-        return
-    with _get_connection() as conn:
-        rows = conn.execute(
-            """
-            SELECT id, name, file_name, file_type, version, created_at
-            FROM sources
-            WHERE deleted_at IS NULL
-            ORDER BY created_at DESC
-            """
-        ).fetchall()
+    else:
+        from rag.sources import list_recent_sources
 
-    if not rows:
-        console.print("[dim]No sources found.[/dim]")
+        data = _run_listing(
+            lambda: list_recent_sources(
+                limit=limit,
+                offset=offset,
+                q=query,
+                filters=filters or None,
+                source_ids=source_id or None,
+                connection_factory=_get_connection,
+            )
+        )
+    if json_output:
+        console.print_json(json.dumps(data, default=str))
         return
-
+    rows = data.get("sources", [])
     table = Table(title="Sources")
     table.add_column("ID", style="dim", no_wrap=True)
-    table.add_column("Name")
-    table.add_column("File")
-    table.add_column("Type")
-    table.add_column("Ver")
-    table.add_column("Created")
+    table.add_column("Title")
+    table.add_column("Source")
+    table.add_column("Kind")
+    table.add_column("Date", no_wrap=True)
+    table.add_column("Insights", justify="right")
     for r in rows:
+        meta = r.get("metadata") or {}
         table.add_row(
-            str(r[0]),
-            r[1] or "",
-            r[2] or "",
-            r[3] or "",
-            str(r[4]),
-            str(r[5])[:19],
+            r.get("source_id", ""),
+            meta.get("title") or r.get("name") or r.get("file_name") or "",
+            meta.get("source") or "",
+            meta.get("kind") or "",
+            meta.get("date") or (str(r.get("created_at") or "")[:10]),
+            str(r.get("insight_count", 0)),
         )
-    console.print(table)
+    if rows:
+        console.print(table)
+    _print_page_footer(data.get("total", len(rows)), offset, len(rows))
 
 
 @sources_app.command("get")
@@ -1663,34 +1738,147 @@ def community_retrieve(
 
 
 @sources_app.command("facets")
-def sources_facets() -> None:
-    """List metadata facet keys and their value/count distributions."""
+def sources_facets(
+    filter: FilterOption = None,
+    since: SinceOption = None,
+    until: UntilOption = None,
+    source_id: SourceIdOption = None,
+    key: Annotated[
+        Optional[list[str]],
+        typer.Option("--key", help="Metadata key to list values for (repeatable). Default: kind, source, domain, author, show, substack, publisher"),
+    ] = None,
+    json_output: JsonOption = False,
+) -> None:
+    """List the metadata values you can filter on, with source counts and the date range.
+
+    With filters, each key is counted against the other keys' selections: after
+    --filter kind=youtube the source list shows only YouTube channels.
+    """
+    filters = _scope_or_exit(filter, since, until)
     if _use_api():
         with _get_client() as client:
-            data = client.get_facets()
-        facets = data.get("facets", {})
+            data = _run_listing(
+                lambda: client.get_facets(filters=filters or None, source_ids=source_id or None, keys=key or None)
+            )
     else:
-        facet_keys = ["kind", "author", "source", "domain"]
-        facets: dict[str, list[dict]] = {}
-        with _get_connection() as conn:
-            for key in facet_keys:
-                rows = conn.execute(
-                    """SELECT COALESCE(metadata->>%s, '(none)') AS value, count(*) AS cnt
-                       FROM sources WHERE deleted_at IS NULL
-                       GROUP BY 1 ORDER BY cnt DESC""",
-                    (key,),
-                ).fetchall()
-                facets[key] = [{"value": r[0], "count": r[1]} for r in rows]
+        from rag.sources import get_metadata_facets
+
+        data = _run_listing(
+            lambda: get_metadata_facets(
+                filters or None,
+                source_ids=source_id or None,
+                keys=key or None,
+                connection_factory=_get_connection,
+            )
+        )
+    if json_output:
+        console.print_json(json.dumps(data, default=str))
+        return
+    facets = data.get("facets", {})
     if not facets:
         console.print("[dim]No facets found.[/dim]")
         return
-    for key, values in facets.items():
-        table = Table(title=f"Facet: {key}")
+    for facet_key, values in facets.items():
+        table = Table(title=f"Facet: {facet_key}")
         table.add_column("Value")
         table.add_column("Count", justify="right")
         for entry in values:
             table.add_row(entry["value"], str(entry["count"]))
         console.print(table)
+    dr = data.get("date_range") or {}
+    if dr:
+        span = f"{dr.get('min')} to {dr.get('max')}" if dr.get("min") else "no dated sources"
+        console.print(f"Date range: {span} ({dr.get('dated', 0)} dated, {dr.get('undated', 0)} without a date)")
+
+
+@chunks_app.command("list")
+def chunks_list(
+    filter: FilterOption = None,
+    since: SinceOption = None,
+    until: UntilOption = None,
+    source_id: SourceIdOption = None,
+    limit: PageLimitOption = 20,
+    offset: PageOffsetOption = 0,
+    json_output: JsonOption = False,
+) -> None:
+    """Page through the searchable chunks of the sources matching the filters.
+
+    Newest source first, each source's chunks in reading order. Use --source-id to
+    read one document chunk by chunk. --json returns the full chunk text.
+    """
+    filters = _scope_or_exit(filter, since, until)
+    _require_api("chunks list")
+    with _get_client() as client:
+        data = _run_listing(
+            lambda: client.list_chunks(
+                limit=limit, offset=offset, filters=filters or None, source_ids=source_id or None
+            )
+        )
+    if json_output:
+        console.print_json(json.dumps(data, default=str))
+        return
+    rows = data.get("chunks", [])
+    table = Table(title="Chunks")
+    table.add_column("Chunk ID", style="dim", no_wrap=True)
+    table.add_column("Source")
+    table.add_column("#", justify="right")
+    table.add_column("Tokens", justify="right")
+    table.add_column("Text")
+    for r in rows:
+        meta = r.get("source_metadata") or {}
+        table.add_row(
+            r.get("chunk_id", ""),
+            meta.get("title") or meta.get("source") or r.get("source_id", ""),
+            "" if r.get("chunk_index") is None else str(r["chunk_index"]),
+            "" if r.get("token_count") is None else str(r["token_count"]),
+            _short(r.get("content", "")),
+        )
+    if rows:
+        console.print(table)
+    _print_page_footer(data.get("total", len(rows)), offset, len(rows))
+
+
+@insights_app.command("list")
+def insights_list(
+    filter: FilterOption = None,
+    since: SinceOption = None,
+    until: UntilOption = None,
+    source_id: SourceIdOption = None,
+    limit: PageLimitOption = 20,
+    offset: PageOffsetOption = 0,
+    json_output: JsonOption = False,
+) -> None:
+    """Page through the insights extracted from the sources matching the filters, newest first.
+
+    An insight can come from several sources; --json lists each one with its chunk.
+    """
+    filters = _scope_or_exit(filter, since, until)
+    _require_api("insights list")
+    with _get_client() as client:
+        data = _run_listing(
+            lambda: client.list_insights(
+                limit=limit, offset=offset, filters=filters or None, source_ids=source_id or None
+            )
+        )
+    if json_output:
+        console.print_json(json.dumps(data, default=str))
+        return
+    rows = data.get("insights", [])
+    table = Table(title="Insights")
+    table.add_column("Insight ID", style="dim", no_wrap=True)
+    table.add_column("Insight")
+    table.add_column("Topics")
+    table.add_column("Sources", justify="right")
+    for r in rows:
+        table.add_row(
+            r.get("insight_id", ""),
+            _short(r.get("insight", ""), 140),
+            ", ".join(r.get("topics") or []),
+            str(len(r.get("sources") or [])),
+        )
+    if rows:
+        console.print(table)
+    _print_page_footer(data.get("total", len(rows)), offset, len(rows))
 
 
 @community_runs_app.command("list")

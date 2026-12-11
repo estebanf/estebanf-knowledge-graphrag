@@ -161,6 +161,9 @@ class TestArtifactTypeParity:
         ("working sets", "list_working_sets", "list_working_sets"),
         ("working set detail", "get_working_set", "get_working_set"),
         ("metadata facets", "list_metadata_facets", "get_facets"),
+        ("source detail", "get_source", "get_source"),
+        ("chunks", "list_chunks", "list_chunks"),
+        ("insights", "list_insights", "list_insights"),
     ]
 
     @staticmethod
@@ -185,3 +188,132 @@ class TestArtifactTypeParity:
             assert client_name in client_names, (
                 f"RagClient method '{client_name}' missing for {artifact_type}"
             )
+
+
+class TestListingParity:
+    """The sources / facets / chunks / insights listings offer the same options on the
+    REST API, RagClient, CLI and MCP server, and read one filter vocabulary."""
+
+    # name -> (REST path, RagClient method, CLI command path, MCP tool, paged)
+    LISTINGS = {
+        "sources": ("/api/sources", "list_sources", ("sources", "list"), "list_sources", True),
+        "facets": ("/api/sources/facets", "get_facets", ("sources", "facets"), "list_metadata_facets", False),
+        "chunks": ("/api/chunks", "list_chunks", ("chunks", "list"), "list_chunks", True),
+        "insights": ("/api/insights", "list_insights", ("insights", "list"), "list_insights", True),
+    }
+    SCOPE_REST = {"filter", "date_from", "date_to", "source_id"}
+    SCOPE_CLIENT = {"filters", "source_ids"}
+    SCOPE_CLI = {"--filter", "--since", "--until", "--source-id"}
+    SCOPE_MCP = {"filters", "source_ids"}
+
+    @staticmethod
+    def _rest_params(path: str) -> set[str]:
+        from rag.api.main import create_app
+
+        operation = create_app().openapi()["paths"][path]["get"]
+        return {p["name"] for p in operation.get("parameters", [])}
+
+    @staticmethod
+    def _cli_options(command_path: tuple[str, ...]) -> set[str]:
+        import typer.main
+
+        from rag.cli import app
+
+        command = typer.main.get_command(app)
+        for part in command_path:
+            command = command.commands[part]
+        return {opt for param in command.params for opt in param.opts}
+
+    @staticmethod
+    def _mcp_params(tool_name: str) -> set[str]:
+        import inspect
+
+        server = _build_server()
+        tool = next(t for t in server._tool_manager.list_tools() if t.name == tool_name)
+        return set(inspect.signature(tool.fn).parameters)
+
+    @staticmethod
+    def _client_params(method: str) -> set[str]:
+        import inspect
+
+        return set(inspect.signature(getattr(RagClient, method)).parameters) - {"self"}
+
+    def test_every_surface_takes_the_same_scope_and_paging(self) -> None:
+        for name, (path, client, cli, mcp, paged) in self.LISTINGS.items():
+            rest, cli_opts = self._rest_params(path), self._cli_options(cli)
+            client_args, mcp_args = self._client_params(client), self._mcp_params(mcp)
+            assert self.SCOPE_REST <= rest, f"{name}: REST {path} lacks {self.SCOPE_REST - rest}"
+            assert self.SCOPE_CLIENT <= client_args, f"{name}: RagClient.{client} lacks {self.SCOPE_CLIENT - client_args}"
+            assert self.SCOPE_CLI <= cli_opts, f"{name}: CLI {' '.join(cli)} lacks {self.SCOPE_CLI - cli_opts}"
+            assert self.SCOPE_MCP <= mcp_args, f"{name}: MCP {mcp} lacks {self.SCOPE_MCP - mcp_args}"
+            assert "--json" in cli_opts, f"{name}: CLI {' '.join(cli)} has no --json"
+            if paged:
+                assert {"limit", "offset"} <= rest, f"{name}: REST paging"
+                assert {"limit", "offset"} <= client_args, f"{name}: client paging"
+                assert {"--limit", "--offset"} <= cli_opts, f"{name}: CLI paging"
+                assert {"limit", "offset"} <= mcp_args, f"{name}: MCP paging"
+
+    def test_facets_can_be_limited_to_keys_everywhere(self) -> None:
+        _path, client, cli, mcp, _paged = self.LISTINGS["facets"]
+        assert "key" in self._rest_params("/api/sources/facets")
+        assert "keys" in self._client_params(client)
+        assert "--key" in self._cli_options(cli)
+        assert "keys" in self._mcp_params(mcp)
+
+    def test_search_and_retrieve_share_the_scope_options(self) -> None:
+        for command in (("search",), ("retrieve",)):
+            assert self.SCOPE_CLI <= self._cli_options(command), command
+        for tool in ("search", "retrieve"):
+            assert self.SCOPE_MCP <= self._mcp_params(tool), tool
+
+    def test_one_scope_reaches_the_core_identically_from_every_surface(self) -> None:
+        """The CLI's --filter text, the client's query string and the MCP dict all mean the same filter."""
+        from unittest.mock import patch
+
+        from fastapi.testclient import TestClient
+        from typer.testing import CliRunner
+
+        from rag import cli as cli_module
+        from rag.api.main import create_app
+        from rag.source_filters import normalize_filters
+
+        value = "The AI Daily Brief: Artificial Intelligence News"
+        cli_args = [
+            "--filter", "kind=youtube", "--filter", f"source={value}", "--filter", "source=IBM Technology",
+            "--since", "2026-11-27", "--until", "2026-12-10",
+        ]
+        canonical = normalize_filters(cli_module._parse_filters(
+            ["kind=youtube", f"source={value}", "source=IBM Technology"], "2026-11-27", "2026-12-10"
+        ))
+
+        # CLI text -> RagClient -> query string -> REST route -> core
+        class _Bridge:
+            """A RagClient whose HTTP goes through the real FastAPI app."""
+
+            def __init__(self) -> None:
+                import httpx
+
+                http = TestClient(create_app())
+                transport = httpx.MockTransport(
+                    lambda req: httpx.Response(
+                        http.get(req.url.path, params=req.url.params.multi_items()).status_code, json={}
+                    )
+                )
+                self.client = RagClient.with_transport(transport)
+
+        cases = {
+            "sources": ("rag.api.routes.sources.list_recent_sources", ("sources", "list"), {"sources": [], "total": 0}),
+            "chunks": ("rag.api.routes.chunks.list_chunks", ("chunks", "list"), {"chunks": [], "total": 0, "limit": 20, "offset": 0}),
+            "insights": ("rag.api.routes.insights.list_insights", ("insights", "list"), {"insights": [], "total": 0, "limit": 20, "offset": 0}),
+            "facets": ("rag.api.routes.sources.get_metadata_facets", ("sources", "facets"), {"facets": {}, "date_range": {}}),
+        }
+        for name, (target, command, payload) in cases.items():
+            bridge = _Bridge()
+            with patch(target, return_value=payload) as core, patch.object(cli_module, "_use_api", return_value=True), \
+                    patch.object(cli_module, "_get_client", return_value=bridge.client):
+                result = CliRunner().invoke(cli_module.app, [*command, *cli_args])
+            assert result.exit_code == 0, f"{name}: {result.output}"
+            args = core.call_args
+            reached = args.kwargs.get("filters") if "filters" in args.kwargs else args.args[0]
+            assert reached == canonical, f"{name}: CLI scope arrived as {reached}"
+
