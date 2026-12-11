@@ -48,7 +48,8 @@ Two roles to keep straight:
 
    ```bash
    for n in 003_add_entity_source_tracking 004_job_improvements 007_insights 008_auth_and_workers \
-            009_binary_vector_prefilter_indexes 012_stage_duration_baseline 014_theme_reports_async; do
+            009_binary_vector_prefilter_indexes 012_stage_duration_baseline 014_theme_reports_async \
+            016_insights_created_at_index; do
      docker compose exec -T postgres psql -U rag -d rag < scripts/migrate/$n.sql
    done
    ```
@@ -285,7 +286,7 @@ The embedding dimension is fixed at 4096 by the Postgres schema (`vector(4096)` 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `SEARCH_DEFAULT_LIMIT` | `10` | Default `rag search --limit` value. |
-| `SEARCH_MIN_SCORE` | `0.7` | Default minimum score for `rag search` and the MCP `search` tool. 0.7 excludes most hybrid-search results; pass `--min-score 0` / `min_score=0` to keep every match. |
+| `SEARCH_MIN_SCORE` | `0.7` | Default minimum score for `rag search` and the MCP `search` tool. 0.7 drops the weaker half of a typical search's chunks, and a narrow filter can leave nothing above it; pass `--min-score 0` / `min_score=0` to keep every match. |
 
 ### Retrieval defaults and tunables
 
@@ -981,7 +982,7 @@ A listing's `total` equals the number of sources (or chunks, or insights) a sear
 
 The value `(none)` matches sources that lack the key (`{"source": "(none)"}`, `--filter source=(none)`); it is how the facet listing shows them and can be mixed into a list.
 
-`rag search --min-score` defaults to `SEARCH_MIN_SCORE` (0.7), which is high for hybrid-search scores and can leave a filtered search empty. Pass `--min-score 0` (MCP: `min_score=0`) to see every match in the filtered scope.
+`rag search --min-score` defaults to `SEARCH_MIN_SCORE` (0.7), which drops weaker matches (on the live corpus, roughly half of an ordinary search's chunks) and can leave a filtered search empty when the filter's sources are only loosely related to the query. Pass `--min-score 0` (MCP: `min_score=0`) to see every match in the filtered scope.
 
 \1, the Substack publication name or the paper publisher), `date` (`YYYY-MM-DD`) and `kind`; `domain` is chosen by the model. `GET /api/sources/facets` and the MCP `list_metadata_facets` tool list the values in use. Very selective filters make Postgres scan the matching chunks exactly; a broad filter on a large corpus still goes through the HNSW index, which returns at most `hnsw.ef_search` candidates before the filter applies, so it can return fewer results than asked for.
 
@@ -1600,6 +1601,7 @@ All migrations are idempotent except `002`. A fresh install already has the effe
 | `012_stage_duration_baseline.sql` | `stage_duration_baseline` table for `rag jobs stats --set-baseline` and the drift warning. |
 | `013_research_workspace.sql` | Binary-quantized HNSW index on `entities.embedding` and the `community_runs`, `theme_reports`, `saved_answers`, `working_sets` and `entity_semantic_edges` tables. |
 | `014_theme_reports_async.sql` | Adds the `generating` status to `theme_reports` for background generation. |
+| `016_insights_created_at_index.sql` | Index on `insights (created_at DESC, id)` for newest-first insight listings. Build it while no ingestion job is active. |
 | `015_entity_audit.sql` | Jev audit tables `entity_mention_audit`, `entity_merge_review` and `insight_pair_review`. Required before the weekly-maintenance entity audit and Jev merge phases run; harmless otherwise. |
 
 Example for an older database, in order:
@@ -1607,7 +1609,8 @@ Example for an older database, in order:
 ```bash
 for n in 003_add_entity_source_tracking 004_job_improvements 005_entity_embeddings 006_search_performance_indexes \
          007_insights 008_auth_and_workers 009_binary_vector_prefilter_indexes 010_entities_autovacuum_tuning \
-         011_pg_prewarm 012_stage_duration_baseline 013_research_workspace 014_theme_reports_async 015_entity_audit; do
+         011_pg_prewarm 012_stage_duration_baseline 013_research_workspace 014_theme_reports_async 015_entity_audit \
+         016_insights_created_at_index; do
   docker compose exec -T postgres psql -U rag -d rag < scripts/migrate/$n.sql
 done
 ```

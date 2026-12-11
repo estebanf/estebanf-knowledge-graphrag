@@ -704,7 +704,7 @@ def retrieve_command(
 def search_command(
     query: Annotated[str, typer.Argument(help="Search query")],
     limit: Annotated[int, typer.Option("--limit", "-n", help="Maximum number of results")] = settings.SEARCH_DEFAULT_LIMIT,
-    min_score: Annotated[float, typer.Option("--min-score", help="Minimum score threshold. The default (0.7) excludes most hybrid-search results; use 0 to keep every match")] = settings.SEARCH_MIN_SCORE,
+    min_score: Annotated[float, typer.Option("--min-score", help="Minimum score threshold. The default (0.7) drops weaker matches and can leave a narrow filter empty; use 0 to keep every match")] = settings.SEARCH_MIN_SCORE,
     source_id: Annotated[
         Optional[list[str]],
         typer.Option("--source-id", help="Restrict search to one or more source IDs"),

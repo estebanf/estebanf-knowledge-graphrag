@@ -43,7 +43,7 @@ def _build_server() -> FastMCP:
 
         ``filters`` restricts results by source metadata: a string value matches exactly, a list matches any of its values, different keys are AND-ed (for example ``{"source": ["Nate B Jones", "Latent Space"], "kind": "youtube"}``). ``date_from`` / ``date_to`` (``YYYY-MM-DD``, inclusive) bound the ``date`` metadata; sources without a date are excluded when either is set. Use ``list_metadata_facets`` to see the available values. The value ``"(none)"`` matches sources that lack the key.
 
-        ``min_score`` defaults to 0.7, which excludes most hybrid-search results; pass ``0`` to keep every match in the filtered scope.
+        ``min_score`` defaults to 0.7, which drops weaker matches and can leave a narrow filter empty; pass ``0`` to keep every match in the filtered scope.
         """
         from rag.retrieval import hybrid_search
 
