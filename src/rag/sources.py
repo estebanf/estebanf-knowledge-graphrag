@@ -332,7 +332,7 @@ def list_insights(
     )
     with connection_factory() as conn:
         total_row = conn.execute(
-            f"SELECT COUNT(*) FROM insights i WHERE EXISTS (SELECT 1 {in_scope} AND ci.insight_id = i.id)",
+            f"SELECT COUNT(DISTINCT ci.insight_id) {in_scope}",
             tuple(params),
         ).fetchone()
         id_rows = conn.execute(

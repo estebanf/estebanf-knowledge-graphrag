@@ -318,7 +318,7 @@ def test_list_insights_pages_ids_first_and_groups_sources_per_insight():
         connection_factory=_factory(
             calls,
             [
-                ("SELECT COUNT(*) FROM insights", [(568,)]),
+                ("SELECT COUNT(DISTINCT ci.insight_id)", [(568,)]),
                 ("SELECT i.id FROM insights i", [(i1,), (i2,)]),
                 (
                     "SELECT i.id, i.content",
@@ -349,7 +349,7 @@ def test_list_insights_pages_ids_first_and_groups_sources_per_insight():
 def test_list_insights_empty_page_skips_the_detail_query():
     calls: list = []
 
-    out = list_insights(connection_factory=_factory(calls, [("SELECT COUNT(*) FROM insights", [(0,)])]))
+    out = list_insights(connection_factory=_factory(calls, [("SELECT COUNT(DISTINCT ci.insight_id)", [(0,)])]))
 
     assert out == {"insights": [], "total": 0, "limit": 20, "offset": 0}
     assert len(calls) == 2
