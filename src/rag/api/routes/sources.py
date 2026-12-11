@@ -7,7 +7,7 @@ from rag.api.schemas import SourceDetail, SourceInsightsResponse, SourceListResp
 from rag.db import get_connection
 from rag.graph_db import get_graph_driver
 from rag.ingestion import _write_audit_log, delete_source_artifacts
-from rag.sources import get_source_detail, list_recent_sources, list_source_insights
+from rag.sources import get_metadata_facets, get_source_detail, list_recent_sources, list_source_insights
 from rag.storage import delete_stored_file
 
 
@@ -15,19 +15,11 @@ router = APIRouter(prefix="/api/sources", tags=["sources"])
 
 
 @router.get("/facets")
-def get_facets() -> dict:
-    facet_keys = ["kind", "author", "source", "domain"]
-    result: dict[str, list[dict]] = {}
-    with get_connection() as conn:
-        for key in facet_keys:
-            rows = conn.execute(
-                """SELECT COALESCE(metadata->>%s, '(none)') AS value, count(*) AS cnt
-                   FROM sources WHERE deleted_at IS NULL
-                   GROUP BY 1 ORDER BY cnt DESC""",
-                (key,),
-            ).fetchall()
-            result[key] = [{"value": r[0], "count": r[1]} for r in rows]
-    return {"facets": result}
+def get_facets(metadata: list[str] = Query(default_factory=list)) -> dict:
+    """Facet value counts. With ``metadata=key:value`` selections each facet is
+    counted against the other keys' selections (same-key values are OR'd)."""
+    parsed = [_parse_metadata_filter(item) for item in metadata]
+    return {"facets": get_metadata_facets([item for item in parsed if item is not None])}
 
 
 @router.get("", response_model=SourceListResponse)

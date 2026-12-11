@@ -13,6 +13,7 @@ import {
   listSources,
   listWorkingSets,
 } from "../lib/api";
+import { sourceDate, sourceTitle } from "../lib/sourceDisplay";
 
 type ExploreViewProps = {
   onView: (sourceId: string) => void;
@@ -22,6 +23,36 @@ type ExploreViewProps = {
 
 const SOURCES_PAGE_SIZE = 20;
 const FACET_KEYS = ["kind", "source", "domain"];
+
+function selectionToFilters(selected: Record<string, string[]>): MetadataFilter[] {
+  const filters: MetadataFilter[] = [];
+  for (const key of FACET_KEYS) {
+    for (const value of selected[key] || []) {
+      filters.push({ key, value });
+    }
+  }
+  return filters;
+}
+
+// Returns the selection without values the facets no longer offer, or null if nothing changed.
+function pruneSelection(
+  selected: Record<string, string[]>,
+  facets: FacetsResponse["facets"],
+): Record<string, string[]> | null {
+  let changed = false;
+  const next: Record<string, string[]> = { ...selected };
+  for (const key of FACET_KEYS) {
+    const current = selected[key] || [];
+    if (current.length === 0) continue;
+    const offered = new Set((facets[key] ?? []).map((fv) => fv.value));
+    const kept = current.filter((value) => offered.has(value));
+    if (kept.length !== current.length) {
+      next[key] = kept;
+      changed = true;
+    }
+  }
+  return changed ? next : null;
+}
 
 export default function ExploreView({ onView, onNavigateCommunity, onNavigateRetrieve }: ExploreViewProps) {
   const [facets, setFacets] = useState<FacetsResponse["facets"] | null>(null);
@@ -43,27 +74,30 @@ export default function ExploreView({ onView, onNavigateCommunity, onNavigateRet
   const [workingSetPickerMode, setWorkingSetPickerMode] = useState<"create" | "add">("create");
   const [selectedWorkingSetId, setSelectedWorkingSetId] = useState("");
 
+  // Each facet is counted against the other facets' selections, so picking "youtube" in
+  // kind narrows the source list to YouTube channels. Selections that stop being
+  // possible after another facet changes are dropped.
   useEffect(() => {
     let active = true;
-    getFacets()
-      .then((resp) => { if (active) setFacets(resp.facets ?? {}); })
+    getFacets(selectionToFilters(selectedFacetValues))
+      .then((resp) => {
+        if (!active) return;
+        const next = resp.facets ?? {};
+        setFacets(next);
+        const pruned = pruneSelection(selectedFacetValues, next);
+        if (pruned) setSelectedFacetValues(pruned);
+      })
       .catch(() => {})
       .finally(() => { if (active) setFacetsLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [selectedFacetValues]);
 
   useEffect(() => {
     let active = true;
     setSourcesLoading(true);
     setSourcesError(null);
 
-    const filters: MetadataFilter[] = [];
-    for (const key of FACET_KEYS) {
-      const values = selectedFacetValues[key] || [];
-      for (const value of values) {
-        filters.push({ key, value });
-      }
-    }
+    const filters = selectionToFilters(selectedFacetValues);
 
     listSources(SOURCES_PAGE_SIZE, sourcesOffset, filters)
       .then((resp) => {
@@ -147,16 +181,6 @@ export default function ExploreView({ onView, onNavigateCommunity, onNavigateRet
     }
   }
 
-  function formatDate(value: string): string {
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return value;
-    return date.toLocaleDateString(undefined, {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    });
-  }
-
   function sourceOrigin(s: SourceSummary): string {
     return s.metadata?.source || s.metadata?.author || s.file_name || "Unknown";
   }
@@ -175,7 +199,11 @@ export default function ExploreView({ onView, onNavigateCommunity, onNavigateRet
         <aside className="explore-facets" aria-label="Facet filters">
           <div className="explore-facets__header">
             <p className="eyebrow">Filters</p>
-            <span className="facet-caption">counts are corpus-wide</span>
+            <span className="facet-caption">
+              {Object.values(selectedFacetValues).some((values) => values.length > 0)
+                ? "counts follow your other selections"
+                : "counts are corpus-wide"}
+            </span>
           </div>
           {facetsLoading ? (
             <p className="panel-state">Loading facets...</p>
@@ -353,10 +381,10 @@ export default function ExploreView({ onView, onNavigateCommunity, onNavigateRet
                     onClick={() => onView(item.source_id)}
                   >
                     <span className="source-list__title">
-                      {item.name || item.file_name || item.source_id}
+                      {sourceTitle(item)}
                     </span>
                     <span className="source-list__meta">
-                      <span>{sourceOrigin(item)} · {sourceKind(item)} · {formatDate(item.created_at)}</span>
+                      <span>{sourceOrigin(item)} · {sourceKind(item)} · {sourceDate(item)}</span>
                       <span className="source-list__id">{item.source_id}</span>
                     </span>
                   </button>

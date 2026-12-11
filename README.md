@@ -727,7 +727,7 @@ venv/bin/rag sources search "report" --limit 5
 - `key:value` restricts the match to that specific metadata key
 - `--limit N` caps the result count (default 20)
 
-The frontend includes a Sources tab for browsing the latest ingested sources. The left column has a search bar that triggers a live fuzzy search as you type; when empty it shows the newest 20 sources. The search combines with metadata filter chips (which remain exact-match OR filters). It renders the selected source markdown, lists linked insights with their `chunk_insights.topics` values as connection labels, and supports copying either the selected source's insight JSON or one insight's text.
+The frontend includes a Sources tab for browsing the latest ingested sources. The left column has a search bar that triggers a live fuzzy search as you type; when empty it shows the newest 20 sources. The search combines with metadata filter chips (exact match: OR within one key, AND across keys). It renders the selected source markdown, lists linked insights with their `chunk_insights.topics` values as connection labels, and supports copying either the selected source's insight JSON or one insight's text.
 
 ### REST API
 
@@ -737,7 +737,7 @@ List recent sources:
 GET /api/sources?limit=20&offset=0
 ```
 
-The response includes `sources`, `total`, `limit`, and `offset` for frontend pagination. Add repeated `metadata=key:value` query parameters to filter by metadata attributes; multiple metadata filters are treated as OR.
+The response includes `sources`, `total`, `limit`, and `offset` for frontend pagination. Add repeated `metadata=key:value` query parameters to filter by metadata attributes. Values of the same key are OR'd (any of these channels) and different keys are AND'd (kind `youtube` and one of those channels); the value `(none)` matches sources that lack the key.
 
 Add `q` for fuzzy metadata search:
 
@@ -1219,7 +1219,7 @@ Answers are saved with denormalized evidence snapshots (source_id, source_name, 
 #### Source Facets
 
 ```text
-GET /api/sources/facets            → {facets: {kind: [{value, count}], ...}}
+GET /api/sources/facets            → {facets: {kind: [{value, count}], ...}}  (optional repeated `metadata=key:value`: each facet is counted against the other keys' selections, so choosing `kind:youtube` leaves only YouTube channels under `source`)
 ```
 
 Returns distinct values with counts for `kind`, `author`, `source`, `domain` metadata keys over non-deleted sources. Each key includes an explicit `(none)` bucket for sources missing the key.

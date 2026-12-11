@@ -45,6 +45,65 @@ def get_source_detail(
     }
 
 
+FACET_KEYS = ("kind", "author", "source", "domain")
+FACET_NONE_VALUE = "(none)"
+
+
+def metadata_filter_sql(
+    metadata_filters: list[tuple[str, str]] | None,
+    *,
+    skip_key: str | None = None,
+) -> tuple[str, list]:
+    """SQL fragment (leading ``AND``) for faceted metadata filters on ``sources s``.
+
+    Values of the same key are OR'd ("any of these channels"), different keys are
+    AND'd ("youtube AND one of these channels"). ``skip_key`` leaves one key out,
+    which is how a facet is counted against every selection except its own.
+    The facet's ``(none)`` value matches sources that lack the key.
+    """
+    by_key: dict[str, list[str]] = {}
+    for key, value in metadata_filters or []:
+        if key == skip_key:
+            continue
+        by_key.setdefault(key, []).append(value)
+    groups: list[str] = []
+    params: list = []
+    for key, values in by_key.items():
+        clauses: list[str] = []
+        for value in values:
+            if value == FACET_NONE_VALUE:
+                clauses.append("(s.metadata->>%s) IS NULL")
+                params.append(key)
+            else:
+                clauses.append("s.metadata @> %s::jsonb")
+                params.append(json.dumps({key: value}))
+        groups.append(f"({' OR '.join(clauses)})")
+    if not groups:
+        return "", []
+    return " AND " + " AND ".join(groups), params
+
+
+def get_metadata_facets(
+    metadata_filters: list[tuple[str, str]] | None = None,
+    *,
+    facet_keys: tuple[str, ...] = FACET_KEYS,
+    connection_factory: Callable = get_connection,
+) -> dict[str, list[dict]]:
+    """Value counts per facet key, each counted against the other keys' selections."""
+    result: dict[str, list[dict]] = {}
+    with connection_factory() as conn:
+        for key in facet_keys:
+            filter_sql, filter_params = metadata_filter_sql(metadata_filters, skip_key=key)
+            rows = conn.execute(
+                f"""SELECT COALESCE(s.metadata->>%s, '{FACET_NONE_VALUE}') AS value, count(*) AS cnt
+                    FROM sources s WHERE s.deleted_at IS NULL{filter_sql}
+                    GROUP BY 1 ORDER BY cnt DESC""",
+                (key, *filter_params),
+            ).fetchall()
+            result[key] = [{"value": r[0], "count": r[1]} for r in rows]
+    return result
+
+
 def list_recent_sources(
     *,
     limit: int = 20,
@@ -53,15 +112,9 @@ def list_recent_sources(
     q: str | None = None,
     connection_factory: Callable = get_connection,
 ) -> dict:
-    metadata_filters = metadata_filters or []
     where_sql = "s.deleted_at IS NULL"
-    params: list = []
-    if metadata_filters:
-        clauses = []
-        for key, value in metadata_filters:
-            clauses.append("s.metadata @> %s::jsonb")
-            params.append(json.dumps({key: value}))
-        where_sql += f" AND ({' OR '.join(clauses)})"
+    filter_sql, params = metadata_filter_sql(metadata_filters)
+    where_sql += filter_sql
     if q:
         if ":" in q:
             meta_key, _, raw_value = q.partition(":")

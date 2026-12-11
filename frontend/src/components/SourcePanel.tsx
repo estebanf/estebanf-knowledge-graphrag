@@ -3,6 +3,7 @@ import ReactMarkdown from "react-markdown";
 
 import type { SourceDetail, SourceInsight } from "../lib/api";
 import { getSourceInsights } from "../lib/api";
+import { sourceTitle } from "../lib/sourceDisplay";
 
 type SourcePanelProps = {
   source: SourceDetail | null;
@@ -56,7 +57,7 @@ export default function SourcePanel({ source, loading, error, onClose }: SourceP
         <div className="source-panel__header">
           <div>
             <p className="eyebrow">Source preview</p>
-            <h2>{source?.name || source?.file_name || "Markdown source"}</h2>
+            <h2>{source ? sourceTitle(source, "Markdown source") : "Markdown source"}</h2>
           </div>
           <button className="close-button" type="button" onClick={onClose}>
             Close

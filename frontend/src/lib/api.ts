@@ -382,8 +382,11 @@ export async function getSourceInsights(sourceId: string): Promise<SourceInsight
   return response.json() as Promise<SourceInsightsResponse>;
 }
 
-export async function getFacets(): Promise<FacetsResponse> {
-  const response = await fetch("/api/sources/facets", { credentials: "include" });
+export async function getFacets(metadataFilters: MetadataFilter[] = []): Promise<FacetsResponse> {
+  const params = new URLSearchParams();
+  metadataFilters.forEach((filter) => params.append("metadata", `${filter.key}:${filter.value}`));
+  const query = params.toString();
+  const response = await fetch(`/api/sources/facets${query ? `?${query}` : ""}`, { credentials: "include" });
   ensureOk(response);
   return response.json() as Promise<FacetsResponse>;
 }
