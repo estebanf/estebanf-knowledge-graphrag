@@ -1403,7 +1403,7 @@ def test_generate_insight_query_variants_returns_clean_dict(monkeypatch):
 def test_run_insight_first_stage_retrieval_fuses_per_variant_results(monkeypatch):
     from rag.retrieval import InsightSearchResult
 
-    def fake_insight_search(query_text, *, vector, limit, min_score, conn):
+    def fake_insight_search(query_text, *, vector, limit, min_score, conn, source_ids=None, filters=None):
         if "policy" in query_text:
             return [InsightSearchResult(score=0.9, insight="policy changed", insight_id="i1", topics=[], sources=[])]
         return [InsightSearchResult(score=0.8, insight="roadmap shift", insight_id="i2", topics=[], sources=[])]
@@ -1533,7 +1533,7 @@ def test_run_insight_first_stage_retrieval_gates_expanded(monkeypatch):
 
     calls: list[str] = []
 
-    def fake_insight_search(query_text, *, vector, limit, min_score, conn):
+    def fake_insight_search(query_text, *, vector, limit, min_score, conn, source_ids=None, filters=None):
         calls.append(query_text)
         return [InsightSearchResult(score=0.9, insight=query_text, insight_id=f"i{len(calls)}", topics=[], sources=[])]
 
@@ -1564,7 +1564,7 @@ def test_run_insight_first_stage_retrieval_searches_variants_concurrently(monkey
     original_started = threading.Event()
     hyde_started = threading.Event()
 
-    def fake_insight_search(query_text, *, vector, limit, min_score, conn):
+    def fake_insight_search(query_text, *, vector, limit, min_score, conn, source_ids=None, filters=None):
         if query_text == "insurance triage":
             original_started.set()
             assert hyde_started.wait(0.5)
@@ -1643,7 +1643,7 @@ def test_expand_seed_insight_returns_related_and_second_hop(monkeypatch):
     def fake_sub_query(original_query, insight, trace_logger=None):
         return "find similar strategic shifts"
 
-    def fake_insight_search(query_text, *, vector, limit, min_score, conn):
+    def fake_insight_search(query_text, *, vector, limit, min_score, conn, source_ids=None, filters=None):
         return [InsightSearchResult(
             score=0.85, insight="found insight", insight_id="i3",
             topics=["strategy"], sources=[]

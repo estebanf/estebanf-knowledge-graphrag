@@ -125,7 +125,7 @@ def test_search_endpoint_returns_ranked_results(mock_search):
     assert payload["results"]["chunks"][0]["score"] == 0.82
     assert payload["results"]["insights"][0]["insight_id"] == "insight-1"
     assert payload["results"]["insights"][0]["insight"] == "Key market insight"
-    mock_search.assert_called_once_with("economics of agents", limit=10, min_score=0.7)
+    mock_search.assert_called_once_with("economics of agents", limit=10, min_score=0.7, source_ids=[], filters={})
 
 
 @patch("rag.api.routes.retrieve.retrieve")

@@ -11,7 +11,13 @@ router = APIRouter(prefix="/api/search", tags=["search"])
 @router.post("", response_model=SearchResponse)
 def search(payload: SearchRequest) -> SearchResponse:
     try:
-        results = hybrid_search(payload.query, limit=payload.limit, min_score=payload.min_score)
+        results = hybrid_search(
+            payload.query,
+            limit=payload.limit,
+            min_score=payload.min_score,
+            source_ids=payload.source_ids,
+            filters=payload.filters,
+        )
     except requests.exceptions.RequestException as exc:
         raise HTTPException(status_code=503, detail="Embedding service unavailable") from exc
     return SearchResponse(

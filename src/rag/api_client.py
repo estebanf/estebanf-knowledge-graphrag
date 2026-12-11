@@ -92,8 +92,21 @@ class RagClient:
 
     # --- search / retrieve / community / answer --------------------------------
 
-    def search(self, query: str, *, limit: int, min_score: float) -> dict:
-        return self._post_json("/api/search", {"query": query, "limit": limit, "min_score": min_score})
+    def search(
+        self,
+        query: str,
+        *,
+        limit: int,
+        min_score: float,
+        source_ids: Optional[list[str]] = None,
+        filters: Optional[dict] = None,
+    ) -> dict:
+        body: dict[str, Any] = {"query": query, "limit": limit, "min_score": min_score}
+        if source_ids:
+            body["source_ids"] = source_ids
+        if filters:
+            body["filters"] = filters
+        return self._post_json("/api/search", body)
 
     def retrieve(self, query: str, **opts: Any) -> dict:
         body = {"query": query, **{k: v for k, v in opts.items() if v is not None}}

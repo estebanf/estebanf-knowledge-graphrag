@@ -114,14 +114,39 @@ def _get_client():
 console = Console()
 
 
-def _parse_key_value_pairs(items: Optional[list[str]], label: str) -> dict[str, str]:
-    parsed: dict[str, str] = {}
+def _parse_key_value_pairs(items: Optional[list[str]], label: str, *, allow_repeats: bool = False):
+    """Parse key=value items into a dict, or into (key, value) pairs when ``allow_repeats``."""
+    pairs: list[tuple[str, str]] = []
     for item in items or []:
         if "=" not in item:
             raise ValueError(f"Invalid {label} format: {item!r} (expected key=value)")
         key, _, value = item.partition("=")
-        parsed[key.strip()] = value.strip()
-    return parsed
+        pairs.append((key.strip(), value.strip()))
+    return pairs if allow_repeats else dict(pairs)
+
+
+def _parse_filters(
+    items: Optional[list[str]],
+    since: Optional[str] = None,
+    until: Optional[str] = None,
+) -> dict:
+    """Parse repeated --filter key=value plus --since/--until into a filter map.
+
+    A key given more than once matches any of its values; different keys combine
+    with AND; --since/--until become the inclusive date_from/date_to bounds.
+    """
+    from rag.source_filters import DATE_FROM, DATE_TO, normalize_filters
+
+    grouped: dict[str, list[str]] = {}
+    for key, value in _parse_key_value_pairs(items, "filter", allow_repeats=True):
+        grouped.setdefault(key, []).append(value)
+    filters: dict = {key: values[0] if len(values) == 1 else values for key, values in grouped.items()}
+    if since:
+        filters[DATE_FROM] = since
+    if until:
+        filters[DATE_TO] = until
+    normalize_filters(filters)
+    return filters
 
 
 def _get_connection():
@@ -546,8 +571,10 @@ def retrieve_command(
     ] = None,
     filter: Annotated[
         Optional[list[str]],
-        typer.Option("--filter", help="Metadata filter as key=value"),
+        typer.Option("--filter", help="Metadata filter key=value; repeat a key to match any of its values"),
     ] = None,
+    since: Annotated[Optional[str], typer.Option("--since", help="Only sources dated on or after YYYY-MM-DD")] = None,
+    until: Annotated[Optional[str], typer.Option("--until", help="Only sources dated on or before YYYY-MM-DD")] = None,
     seed_count: Annotated[Optional[int], typer.Option(help="Root seed count override")] = None,
     result_count: Annotated[Optional[int], typer.Option(help="Final result count override")] = None,
     rrf_k: Annotated[Optional[int], typer.Option(help="RRF k override")] = None,
@@ -572,7 +599,7 @@ def retrieve_command(
 ) -> None:
     """Run retrieval and print the final JSON response."""
     try:
-        parsed_filters = _parse_key_value_pairs(filter, "filter")
+        parsed_filters = _parse_filters(filter, since, until)
     except ValueError as e:
         console.print(f"[red]{e}[/red]")
         raise typer.Exit(1)
@@ -621,14 +648,37 @@ def search_command(
     query: Annotated[str, typer.Argument(help="Search query")],
     limit: Annotated[int, typer.Option("--limit", "-n", help="Maximum number of results")] = settings.SEARCH_DEFAULT_LIMIT,
     min_score: Annotated[float, typer.Option("--min-score", help="Minimum score threshold")] = settings.SEARCH_MIN_SCORE,
+    source_id: Annotated[
+        Optional[list[str]],
+        typer.Option("--source-id", help="Restrict search to one or more source IDs"),
+    ] = None,
+    filter: Annotated[
+        Optional[list[str]],
+        typer.Option("--filter", help="Metadata filter key=value; repeat a key to match any of its values"),
+    ] = None,
+    since: Annotated[Optional[str], typer.Option("--since", help="Only sources dated on or after YYYY-MM-DD")] = None,
+    until: Annotated[Optional[str], typer.Option("--until", help="Only sources dated on or before YYYY-MM-DD")] = None,
 ) -> None:
     """Hybrid search over chunks and insights and return ranked results as JSON."""
+    try:
+        parsed_filters = _parse_filters(filter, since, until)
+    except ValueError as e:
+        console.print(f"[red]{e}[/red]")
+        raise typer.Exit(1)
     if _use_api():
         with _get_client() as client:
-            payload = client.search(query, limit=limit, min_score=min_score)
+            payload = client.search(
+                query,
+                limit=limit,
+                min_score=min_score,
+                source_ids=source_id or None,
+                filters=parsed_filters or None,
+            )
         console.print_json(json.dumps(payload.get("results", payload)))
         return
-    results = hybrid_search(query, limit=limit, min_score=min_score)
+    results = hybrid_search(
+        query, limit=limit, min_score=min_score, source_ids=source_id or None, filters=parsed_filters or None
+    )
     console.print_json(
         json.dumps(
             {
@@ -1449,7 +1499,9 @@ def community_ids(
 @community_app.command("search")
 def community_search(
     criteria: Annotated[list[str], typer.Argument(help="Search criteria strings")],
-    filter: Annotated[Optional[list[str]], typer.Option("--filter", help="Metadata filter key=value")] = None,
+    filter: Annotated[Optional[list[str]], typer.Option("--filter", help="Metadata filter key=value; repeat a key to match any of its values")] = None,
+    since: Annotated[Optional[str], typer.Option("--since", help="Only sources dated on or after YYYY-MM-DD")] = None,
+    until: Annotated[Optional[str], typer.Option("--until", help="Only sources dated on or before YYYY-MM-DD")] = None,
     limit: Annotated[int, typer.Option("--limit", help="Max results per criterion")] = settings.SEARCH_DEFAULT_LIMIT,
     min_score: Annotated[float, typer.Option("--min-score", help="Min search score")] = settings.SEARCH_MIN_SCORE,
     semantic_threshold: Annotated[Optional[float], typer.Option("--semantic-threshold")] = None,
@@ -1465,7 +1517,7 @@ def community_search(
 ) -> None:
     """Detect communities from sources matched by search criteria."""
     try:
-        parsed_filters = _parse_key_value_pairs(filter, "filter")
+        parsed_filters = _parse_filters(filter, since, until)
     except ValueError as e:
         console.print(f"[red]{e}[/red]")
         raise typer.Exit(1)
@@ -1519,7 +1571,9 @@ def community_search(
 @community_app.command("retrieve")
 def community_retrieve(
     criteria: Annotated[list[str], typer.Argument(help="Retrieval criteria strings")],
-    filter: Annotated[Optional[list[str]], typer.Option("--filter")] = None,
+    filter: Annotated[Optional[list[str]], typer.Option("--filter", help="Metadata filter key=value; repeat a key to match any of its values")] = None,
+    since: Annotated[Optional[str], typer.Option("--since", help="Only sources dated on or after YYYY-MM-DD")] = None,
+    until: Annotated[Optional[str], typer.Option("--until", help="Only sources dated on or before YYYY-MM-DD")] = None,
     seed_count: Annotated[Optional[int], typer.Option("--seed-count")] = None,
     result_count: Annotated[Optional[int], typer.Option("--result-count")] = None,
     rrf_k: Annotated[Optional[int], typer.Option("--rrf-k")] = None,
@@ -1540,7 +1594,7 @@ def community_retrieve(
 ) -> None:
     """Detect communities from sources matched by retrieve criteria."""
     try:
-        parsed_filters = _parse_key_value_pairs(filter, "filter")
+        parsed_filters = _parse_filters(filter, since, until)
     except ValueError as e:
         console.print(f"[red]{e}[/red]")
         raise typer.Exit(1)

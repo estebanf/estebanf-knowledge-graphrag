@@ -32,11 +32,22 @@ def _build_server() -> FastMCP:
     mcp.settings.streamable_http_path = "/"
 
     @mcp.tool()
-    def search(query: str, limit: int = 10, min_score: float = 0.7) -> dict:
-        """Hybrid search over chunks and insights. Returns a dict with ``chunks`` and ``insights`` ranked lists."""
+    def search(
+        query: str,
+        limit: int = 10,
+        min_score: float = 0.7,
+        source_ids: Optional[list[str]] = None,
+        filters: Optional[dict[str, Any]] = None,
+    ) -> dict:
+        """Hybrid search over chunks and insights. Returns a dict with ``chunks`` and ``insights`` ranked lists.
+
+        ``filters`` restricts results by source metadata: a string value matches exactly, a list matches any of its values, different keys are AND-ed (for example ``{"source": ["Nate B Jones", "Latent Space"], "kind": "youtube"}``). ``date_from`` / ``date_to`` (``YYYY-MM-DD``, inclusive) bound the ``date`` metadata; sources without a date are excluded when either is set. Use ``list_metadata_facets`` to see the available values.
+        """
         from rag.retrieval import hybrid_search
 
-        results = hybrid_search(query, limit=limit, min_score=min_score)
+        results = hybrid_search(
+            query, limit=limit, min_score=min_score, source_ids=source_ids or [], filters=filters or {}
+        )
         return {
             "chunks": [
                 {
@@ -72,11 +83,14 @@ def _build_server() -> FastMCP:
     def retrieve(
         query: str,
         source_ids: Optional[list[str]] = None,
-        filters: Optional[dict[str, str]] = None,
+        filters: Optional[dict[str, Any]] = None,
         seed_count: Optional[int] = None,
         result_count: Optional[int] = None,
     ) -> dict:
-        """Graph-aware retrieval. Returns ``retrieval_results`` (root + related chunks) and ``insights``."""
+        """Graph-aware retrieval. Returns ``retrieval_results`` (root + related chunks) and ``insights``.
+
+        ``filters`` restricts results by source metadata: a string value matches exactly, a list matches any of its values, different keys are AND-ed (for example ``{"source": ["Nate B Jones", "Latent Space"], "kind": "youtube"}``). ``date_from`` / ``date_to`` (``YYYY-MM-DD``, inclusive) bound the ``date`` metadata; sources without a date are excluded when either is set. Use ``list_metadata_facets`` to see the available values.
+        """
         from rag.retrieval import retrieve as do_retrieve
 
         return do_retrieve(
@@ -92,7 +106,7 @@ def _build_server() -> FastMCP:
         scope_mode: str,
         source_ids: Optional[list[str]] = None,
         criteria: Optional[list[str]] = None,
-        filters: Optional[dict[str, str]] = None,
+        filters: Optional[dict[str, Any]] = None,
         search_options: Optional[dict[str, Any]] = None,
         retrieve_options: Optional[dict[str, Any]] = None,
         community_options: Optional[dict[str, Any]] = None,

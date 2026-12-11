@@ -813,6 +813,9 @@ Options:
 
 - `--limit, -n INTEGER`: maximum number of results per type (chunks and insights)
 - `--min-score FLOAT`: minimum score threshold applied after ranking
+- `--source-id TEXT`: restrict the search to one or more source IDs
+- `--filter key=value`: restrict by source metadata; repeatable. Repeat a key to match any of its values; different keys are AND-ed (see [Source metadata filters](#source-metadata-filters))
+- `--since YYYY-MM-DD`, `--until YYYY-MM-DD`: only sources whose `date` metadata is on or after / on or before the given day
 
 Examples:
 
@@ -820,6 +823,7 @@ Examples:
 venv/bin/rag search "graph storage" 
 venv/bin/rag search "customer rollout" --limit 5
 venv/bin/rag search "quarterly roadmap" --limit 20 --min-score 0.8
+venv/bin/rag search "agent harnesses" --filter source="Nate B Jones" --filter source="Latent Space" --since 2026-11-27
 ```
 
 Response shape:
@@ -872,9 +876,13 @@ Request body:
 {
   "query": "quarterly roadmap",
   "limit": 10,
-  "min_score": 0.7
+  "min_score": 0.7,
+  "source_ids": [],
+  "filters": {"source": ["Nate B Jones", "Latent Space"], "date_from": "2026-11-27"}
 }
 ```
+
+`source_ids` and `filters` are optional and restrict both the chunk and the insight results (see [Source metadata filters](#source-metadata-filters)).
 
 Example:
 
@@ -888,6 +896,28 @@ curl -X POST http://localhost:8000/api/search \
 Every `/api/*` route except `GET /api/health` and `POST /api/auth/login` needs `Authorization: Bearer <key>` (or a session cookie); the examples below assume `RAG_API_KEY` holds an API key from `data/api_keys.toml`.
 
 The response contains a `results` object with `chunks` and `insights` arrays matching the CLI shape above.
+
+## Source metadata filters
+
+`rag search`, `rag retrieve`, `rag community search|retrieve`, `POST /api/search`, `/api/retrieve`, `/api/answer`, `/api/community` and the MCP `search`, `retrieve` and `community` tools share one `filters` object over source metadata:
+
+- A string value matches exactly: `{"kind": "youtube"}`.
+- A list matches any of its values: `{"source": ["Nate B Jones", "Latent Space"]}`.
+- Different keys are AND-ed: `{"kind": "youtube", "source": ["A", "B"]}`.
+- `date_from` and `date_to` are reserved keys (`YYYY-MM-DD`, inclusive) that bound the `date` metadata. A source without a valid `date` never matches when either is set, so undated sources (reports and guides) are excluded from date-bounded queries. An invalid date, an empty list or `date_from` after `date_to` is rejected (422 over REST).
+
+On the CLI, repeat `--filter key=value` for a key to build the list and use `--since` / `--until` for the dates.
+
+The filter applies to everything returned: search chunks and insights, retrieval seeds and graph-expanded chunks, and insights including their related insights. Example, "four YouTube channels and one website from the last two weeks":
+
+```bash
+venv/bin/rag retrieve "what is new in agent tooling?" \
+  --filter source="Nate B Jones" --filter source="Latent Space" \
+  --filter source="Healthcare IT Today" --filter source="Harvard Business Review" \
+  --filter source="AI Policy Perspectives" --since 2026-11-27
+```
+
+Importers set `source` (the channel's display name, the Substack publication name or the paper publisher), `date` (`YYYY-MM-DD`) and `kind`; `domain` is chosen by the model. `GET /api/sources/facets` and the MCP `list_metadata_facets` tool list the values in use. Very selective filters make Postgres scan the matching chunks exactly; a broad filter on a large corpus still goes through the HNSW index, which returns at most `hnsw.ef_search` candidates before the filter applies, so it can return fewer results than asked for.
 
 ## Retrieval
 
@@ -923,7 +953,8 @@ Arguments:
 Options:
 
 - `--source-id TEXT`: restrict retrieval to one or more source IDs
-- `--filter key=value`: restrict retrieval by source metadata; repeatable
+- `--filter key=value`: restrict retrieval by source metadata; repeatable. Repeat a key to match any of its values (see [Source metadata filters](#source-metadata-filters))
+- `--since YYYY-MM-DD`, `--until YYYY-MM-DD`: only sources whose `date` metadata is on or after / on or before the given day
 - `--seed-count INTEGER`: override the number of seeds expanded
 - `--result-count INTEGER`: override the number of final root results
 - `--rrf-k INTEGER`: override reciprocal rank fusion `k`

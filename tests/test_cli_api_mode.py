@@ -44,7 +44,7 @@ def test_search_uses_api(runner: CliRunner, api_env, fake_client) -> None:
     fake_client.search.return_value = {"results": {"chunks": [], "insights": []}}
     result = runner.invoke(cli_module.app, ["search", "what", "--limit", "3", "--min-score", "0.4"])
     assert result.exit_code == 0
-    fake_client.search.assert_called_once_with("what", limit=3, min_score=0.4)
+    fake_client.search.assert_called_once_with("what", limit=3, min_score=0.4, source_ids=None, filters=None)
 
 
 def test_jobs_list_uses_api(runner: CliRunner, api_env, fake_client) -> None:

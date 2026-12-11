@@ -1,7 +1,9 @@
 from datetime import datetime
-from typing import Any, Optional
+from typing import Annotated, Any, Optional, Union
 
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
+
+from rag.source_filters import normalize_filters
 
 
 class DescribeImageRequest(BaseModel):
@@ -13,10 +15,29 @@ class DescribeImageResponse(BaseModel):
     description: str
 
 
+def _validate_filters(value: dict) -> dict:
+    normalize_filters(value)
+    return value
+
+
+MetadataFilters = Annotated[
+    dict[str, Union[str, list[str]]],
+    AfterValidator(_validate_filters),
+]
+
+_FILTERS_DESCRIPTION = (
+    "Source metadata filters. A value is a string (exact match) or a list of strings (any of them); "
+    "different keys are AND-ed. Reserved keys date_from / date_to (YYYY-MM-DD, inclusive) bound the "
+    "'date' metadata; sources without a date never match when either is set."
+)
+
+
 class SearchRequest(BaseModel):
     query: str = Field(..., description="Search query text")
     limit: int = Field(default=10, gt=0, description="Maximum number of results per type (chunks and insights)")
     min_score: float = Field(default=0.7, ge=0.0, description="Minimum similarity score threshold for results")
+    source_ids: list[str] = Field(default_factory=list, description="Optional source IDs to restrict the search scope")
+    filters: MetadataFilters = Field(default_factory=dict, description=_FILTERS_DESCRIPTION)
 
 
 class SearchResult(BaseModel):
@@ -54,7 +75,7 @@ class SearchResponse(BaseModel):
 class RetrieveRequest(BaseModel):
     query: str = Field(..., description="Search query text")
     source_ids: list[str] = Field(default_factory=list, description="Optional source IDs to restrict retrieval scope")
-    filters: dict[str, str] = Field(default_factory=dict, description="Key-value metadata filters applied to retrieval")
+    filters: MetadataFilters = Field(default_factory=dict, description=_FILTERS_DESCRIPTION)
     seed_count: Optional[int] = Field(default=None, gt=0, description="Maximum number of seed chunks used for graph expansion")
     result_count: Optional[int] = Field(default=None, gt=0, description="Maximum number of final results to return")
     rrf_k: Optional[int] = Field(default=None, gt=0, description="Reciprocal Rank Fusion parameter; higher values give more weight to dense results")
@@ -99,7 +120,7 @@ class CommunityRequest(BaseModel):
     source_ids: list[str] = Field(default_factory=list, description="Source IDs when scope_mode is 'ids'")
     working_set_id: Optional[str] = Field(default=None, description="Working set ID when scope_mode is 'working_set'")
     criteria: list[str] = Field(default_factory=list, description="Retrieval criteria when scope_mode is 'retrieve'")
-    filters: dict[str, str] = Field(default_factory=dict, description="Key-value metadata filters applied to the scope")
+    filters: MetadataFilters = Field(default_factory=dict, description=_FILTERS_DESCRIPTION)
     search_options: SearchOptions = Field(default_factory=SearchOptions, description="Search tuning parameters when scope_mode is 'search'")
     retrieve_options: RetrieveOptions = Field(default_factory=RetrieveOptions, description="Retrieval tuning parameters when scope_mode is 'retrieve'")
     community_options: CommunityOptions = Field(default_factory=CommunityOptions, description="Community detection tuning parameters")

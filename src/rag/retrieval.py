@@ -16,6 +16,7 @@ from rag.config import settings
 from rag.db import get_connection, set_hnsw_ef_search
 from rag.embedding import get_embeddings
 from rag.graph_db import get_graph_driver
+from rag.source_filters import source_filter_conditions
 from rag import jev, opencode
 
 log = logging.getLogger(__name__)
@@ -354,10 +355,55 @@ def _build_chunk_filter_sql(
     if source_ids:
         conditions.append("c.source_id = ANY(%s::uuid[])")
         params.append(source_ids)
-    for key, value in filters.items():
-        conditions.append("s.metadata ->> %s = %s")
-        params.extend([key, value])
+    filter_conditions, filter_params = source_filter_conditions(filters)
+    conditions.extend(filter_conditions)
+    params.extend(filter_params)
     return " AND ".join(conditions), params
+
+
+def _insight_scope_sql(
+    source_ids: Optional[list[str]],
+    filters: Optional[dict],
+) -> tuple[str, list[object]]:
+    """Restrict ``insights i`` to insights extracted from in-scope sources.
+
+    Returns ``("", [])`` when nothing narrows the scope, so unfiltered queries
+    keep their original SQL.
+    """
+    if not source_ids and not filters:
+        return "", []
+    where_sql, params = _build_chunk_filter_sql(source_ids or [], filters or {})
+    return (
+        """
+        AND EXISTS (
+            SELECT 1
+            FROM chunk_insights ci
+            JOIN chunks c ON c.id = ci.chunk_id
+            JOIN sources s ON s.id = c.source_id
+            JOIN jobs j ON j.id = c.job_id
+            WHERE ci.insight_id = i.id AND """ + where_sql + """
+        )""",
+        params,
+    )
+
+
+def filter_insight_ids_in_scope(
+    conn,
+    insight_ids: list[str],
+    source_ids: Optional[list[str]],
+    filters: Optional[dict],
+) -> set[str]:
+    """Subset of ``insight_ids`` that has at least one in-scope source."""
+    if not insight_ids:
+        return set()
+    if not source_ids and not filters:
+        return set(insight_ids)
+    scope_sql, scope_params = _insight_scope_sql(source_ids, filters)
+    rows = conn.execute(
+        "SELECT i.id FROM insights i WHERE i.id = ANY(%s::uuid[])" + scope_sql,
+        (insight_ids, *scope_params),
+    ).fetchall()
+    return {str(row[0]) for row in rows}
 
 
 def _vector_literal(vector: list[float]) -> str:
@@ -492,24 +538,31 @@ def hybrid_search(
     *,
     limit: int,
     min_score: float,
+    source_ids: Optional[list[str]] = None,
+    filters: Optional[dict] = None,
 ) -> HybridSearchResults:
     vector = get_embeddings([query])[0]
     top_n = max(limit * 3, 20)
+    source_ids = list(source_ids or [])
+    filters = dict(filters or {})
 
     # The three first-stage legs are independent, so run them concurrently, each
     # on its own connection (psycopg connections are not thread-safe to share).
     # Mirrors the per-thread get_connection() pattern in run_first_stage_retrieval.
     def _run_dense() -> list[RetrievalCandidate]:
         with get_connection() as conn:
-            return dense_retrieve(conn, query, source_ids=[], filters={}, top_n=top_n, vector=vector)
+            return dense_retrieve(conn, query, source_ids=source_ids, filters=filters, top_n=top_n, vector=vector)
 
     def _run_sparse() -> list[RetrievalCandidate]:
         with get_connection() as conn:
-            return sparse_retrieve(conn, query, source_ids=[], filters={}, top_n=top_n)
+            return sparse_retrieve(conn, query, source_ids=source_ids, filters=filters, top_n=top_n)
 
     def _run_insights() -> list[InsightSearchResult]:
         with get_connection() as conn:
-            return insight_hybrid_search(query, vector=vector, limit=limit, min_score=min_score, conn=conn)
+            return insight_hybrid_search(
+                query, vector=vector, limit=limit, min_score=min_score, conn=conn,
+                source_ids=source_ids, filters=filters,
+            )
 
     with ThreadPoolExecutor(max_workers=3) as executor:
         dense_future = executor.submit(_run_dense)
@@ -618,17 +671,21 @@ def insight_dense_retrieve(
     conn,
     vector: list[float],
     top_n: int,
+    *,
+    source_ids: Optional[list[str]] = None,
+    filters: Optional[dict] = None,
 ) -> list[InsightCandidate]:
     vector_param = _vector_literal(vector)
+    scope_sql, scope_params = _insight_scope_sql(source_ids, filters)
     prefetch_count = settings.RETRIEVAL_DENSE_PREFETCH_COUNT
     if prefetch_count > top_n:
         set_hnsw_ef_search(conn, prefetch_count)
         rows = conn.execute(
-            """
+            f"""
             WITH dense_prefilter AS MATERIALIZED (
                 SELECT i.id
                 FROM insights i
-                WHERE i.embedding IS NOT NULL
+                WHERE i.embedding IS NOT NULL{scope_sql}
                 ORDER BY binary_quantize(i.embedding)::bit(4096) <~> binary_quantize(%s::vector)::bit(4096)
                 LIMIT %s
             )
@@ -639,7 +696,7 @@ def insight_dense_retrieve(
             ORDER BY i.embedding <=> %s::vector
             LIMIT %s
             """,
-            (vector_param, prefetch_count, vector_param, vector_param, top_n),
+            (*scope_params, vector_param, prefetch_count, vector_param, vector_param, top_n),
         ).fetchall()
         return _insight_rows_to_candidates(rows)
 
@@ -648,11 +705,11 @@ def insight_dense_retrieve(
         SELECT i.id, i.content,
                (1 - (i.embedding <=> %s::vector)) AS score
         FROM insights i
-        WHERE i.embedding IS NOT NULL
+        WHERE i.embedding IS NOT NULL{scope_sql}
         ORDER BY i.embedding <=> %s::vector
         LIMIT %s
         """,
-        (vector_param, vector_param, top_n),
+        (vector_param, *scope_params, vector_param, top_n),
     ).fetchall()
     return _insight_rows_to_candidates(rows)
 
@@ -661,11 +718,15 @@ def insight_sparse_retrieve(
     conn,
     query_text: str,
     top_n: int,
+    *,
+    source_ids: Optional[list[str]] = None,
+    filters: Optional[dict] = None,
 ) -> list[InsightCandidate]:
+    scope_sql, scope_params = _insight_scope_sql(source_ids, filters)
     config = settings.RETRIEVAL_TEXT_SEARCH_CONFIG
     if config == "english":
         rows = conn.execute(
-            """
+            f"""
             WITH query AS (
                 SELECT websearch_to_tsquery('english', %s) AS tsq
             )
@@ -676,11 +737,11 @@ def insight_sparse_retrieve(
                    ) AS score
             FROM insights i
             CROSS JOIN query
-            WHERE to_tsvector('english', coalesce(i.content, '')) @@ query.tsq
+            WHERE to_tsvector('english', coalesce(i.content, '')) @@ query.tsq{scope_sql}
             ORDER BY score DESC
             LIMIT %s
             """,
-            (query_text, top_n),
+            (query_text, *scope_params, top_n),
         ).fetchall()
     else:
         rows = conn.execute(
@@ -695,11 +756,11 @@ def insight_sparse_retrieve(
                    ) AS score
             FROM insights i
             CROSS JOIN query
-            WHERE to_tsvector(%s, coalesce(i.content, '')) @@ query.tsq
+            WHERE to_tsvector(%s, coalesce(i.content, '')) @@ query.tsq{scope_sql}
             ORDER BY score DESC
             LIMIT %s
             """,
-            (config, query_text, config, config, top_n),
+            (config, query_text, config, config, *scope_params, top_n),
         ).fetchall()
     return _insight_rows_to_candidates(rows)
 
@@ -764,10 +825,12 @@ def insight_hybrid_search(
     limit: int,
     min_score: float,
     conn,
+    source_ids: Optional[list[str]] = None,
+    filters: Optional[dict] = None,
 ) -> list[InsightSearchResult]:
     top_n = max(limit * 3, 20)
-    dense = insight_dense_retrieve(conn, vector, top_n)
-    sparse = insight_sparse_retrieve(conn, query_text, top_n)
+    dense = insight_dense_retrieve(conn, vector, top_n, source_ids=source_ids, filters=filters)
+    sparse = insight_sparse_retrieve(conn, query_text, top_n, source_ids=source_ids, filters=filters)
 
     dense_scores = {c.insight_id: c.score for c in dense}
     sparse_scores = {c.insight_id: c.score for c in sparse}
@@ -856,6 +919,8 @@ def run_insight_first_stage_retrieval(
                     limit=settings.RETRIEVAL_FUSED_CANDIDATE_COUNT,
                     min_score=0.0,
                     conn=thread_conn,
+                    source_ids=source_ids,
+                    filters=filters,
                 )
         else:
             candidates = insight_hybrid_search(
@@ -864,6 +929,8 @@ def run_insight_first_stage_retrieval(
                 limit=settings.RETRIEVAL_FUSED_CANDIDATE_COUNT,
                 min_score=0.0,
                 conn=conn,
+                source_ids=source_ids,
+                filters=filters,
             )
         if trace_logger:
             trace_logger.emit(f"insight variant '{key}' returned {len(candidates)} candidates")
@@ -1383,6 +1450,8 @@ def expand_seed_insight(
     conn,
     driver,
     trace_logger: Optional[TraceLogger] = None,
+    source_ids: Optional[list[str]] = None,
+    filters: Optional[dict] = None,
 ) -> dict:
     result: dict[str, object] = {
         "insight_id": seed.insight_id,
@@ -1393,6 +1462,12 @@ def expand_seed_insight(
     }
 
     first_hop = _load_related_insights(driver, seed.insight_id)
+    if source_ids or filters:
+        # Related insights come from graph edges, which ignore the scope.
+        in_scope = filter_insight_ids_in_scope(
+            conn, [str(r["insight_id"]) for r in first_hop], source_ids, filters
+        )
+        first_hop = [r for r in first_hop if str(r["insight_id"]) in in_scope]
     seen_ids = {seed.insight_id}
     first_hop_insights: list[dict] = []
     for related in first_hop:
@@ -1445,6 +1520,7 @@ def expand_seed_insight(
         sub_results = insight_hybrid_search(
             sub_query, vector=vector,
             limit=5, min_score=0.0, conn=conn,
+            source_ids=source_ids, filters=filters,
         )
         group_insights: list[dict] = []
         for sr in sub_results:
@@ -2167,7 +2243,10 @@ def retrieve(
 
             def _expand_one_insight(seed: InsightSearchResult) -> dict:
                 with get_connection() as conn:
-                    return expand_seed_insight(seed, query, conn=conn, driver=driver, trace_logger=trace_logger)
+                    return expand_seed_insight(
+                        seed, query, conn=conn, driver=driver, trace_logger=trace_logger,
+                        source_ids=source_ids, filters=filters,
+                    )
 
             with ThreadPoolExecutor(max_workers=min(max_workers, max(1, len(insight_seed_results)))) as insight_pool:
                 insight_expanded = list(insight_pool.map(_expand_one_insight, insight_seed_results))
