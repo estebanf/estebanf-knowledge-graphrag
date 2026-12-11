@@ -99,6 +99,12 @@ def _build_server() -> FastMCP:
             filters=filters or {},
             seed_count=seed_count,
             result_count=result_count,
+            rrf_k=None,
+            entity_confidence_threshold=None,
+            first_hop_similarity_threshold=None,
+            second_hop_similarity_threshold=None,
+            trace=False,
+            trace_printer=None,
         )
 
     @mcp.tool()

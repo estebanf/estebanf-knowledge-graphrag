@@ -496,7 +496,23 @@ def test_mcp_search_and_retrieve_forward_filters():
         assert mock_search.call_args.kwargs["filters"] == filters
         tools["search"]("q")
         assert mock_search.call_args.kwargs["filters"] == {}
-    with patch("rag.retrieval.retrieve") as mock_retrieve:
+    # autospec: a call that omits one of retrieve()'s required keyword-only
+    # arguments raises TypeError here, exactly as it did against the real function.
+    with patch("rag.retrieval.retrieve", autospec=True) as mock_retrieve:
         mock_retrieve.return_value = {}
         tools["retrieve"]("q", filters=filters)
         assert mock_retrieve.call_args.kwargs["filters"] == filters
+
+
+def test_mcp_retrieve_supplies_every_required_argument_of_retrieve():
+    from rag.mcp_server import _build_server
+
+    server = _build_server()
+    tool = next(t for t in server._tool_manager.list_tools() if t.name == "retrieve")
+    with patch("rag.retrieval.retrieve", autospec=True) as mock_retrieve:
+        mock_retrieve.return_value = {"retrieval_results": [], "insights": []}
+        assert tool.fn("q") == {"retrieval_results": [], "insights": []}
+    kwargs = mock_retrieve.call_args.kwargs
+    assert kwargs["query"] == "q"
+    assert kwargs["source_ids"] == [] and kwargs["filters"] == {}
+    assert kwargs["trace"] is False and kwargs["trace_printer"] is None
