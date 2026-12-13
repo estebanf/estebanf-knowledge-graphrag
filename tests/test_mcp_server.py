@@ -221,3 +221,26 @@ def test_mcp_endpoint_accepts_valid_bearer(tmp_path: Path) -> None:
         # for host validation, 406 for missing accept headers) — that's fine.
         resp = client.get("/mcp/", headers={"Authorization": "Bearer secret"})
     assert resp.status_code != 401
+
+
+def test_mcp_accepts_non_localhost_host_header(tmp_path: Path) -> None:
+    """Remote clients send the server's own name as Host; that must not be a 421."""
+    keys = tmp_path / "api_keys.toml"
+    keys.write_text(tomli_w.dumps({"keys": [{"id": "t", "token": "t" * 32, "scopes": ["read"]}]}))
+    app = build_mcp_app(keystore=KeyStore(keys))
+    headers = {"Accept": "application/json, text/event-stream"}
+    body = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}},
+    }
+
+    from starlette.applications import Starlette
+    from starlette.routing import Mount
+
+    outer = Starlette(routes=[Mount("/mcp", app=app)], lifespan=app.lifespan_context)
+    with TestClient(outer, base_url="http://xps15:8000") as client:
+        assert client.post("/mcp/", json=body, headers=headers).status_code == 401
+        ok = client.post("/mcp/", json=body, headers={**headers, "Authorization": "Bearer " + "t" * 32})
+    assert ok.status_code == 200

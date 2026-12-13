@@ -523,7 +523,7 @@ Connect from a compatible client (e.g. Claude Desktop, Claude Code) with the URL
 venv/bin/python scripts/mcp_probe.py --server https://your-server --api-key TOKEN
 ```
 
-The MCP server reuses the same `data/api_keys.toml` file as the REST API; any valid key is accepted and scopes are not checked. All 17 tools are read-only: ingest, jobs, and worker management are deliberately not exposed via MCP — use the CLI for those.
+The MCP server reuses the same `data/api_keys.toml` file as the REST API; any valid key is accepted and scopes are not checked. The endpoint accepts any `Host` header, so clients can reach it by hostname or IP; the Bearer key is what protects it. All 17 tools are read-only: ingest, jobs, and worker management are deliberately not exposed via MCP — use the CLI for those.
 
 ## Ingestion
 

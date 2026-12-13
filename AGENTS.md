@@ -105,6 +105,7 @@ The repo is split into a few main areas:
 
 - Mounted at `/mcp` via `rag.mcp_server.build_mcp_app()`. Uses Streamable HTTP transport from the official Python `mcp` SDK.
 - The MCP ASGI sub-app is wrapped with `BearerAuthMiddleware`, which reuses the same `KeyStore` as the REST layer. Bypassing it would create a parallel auth surface; do not.
+- The SDK's DNS-rebinding `Host` check is disabled in `_build_server()` (its default allows only localhost, so remote clients got 421). This is safe only while every request needs a Bearer key; do not add an unauthenticated path under `/mcp`.
 - The FastAPI `lifespan` enters the inner MCP app's lifespan so the streamable-http session manager is initialized. Tests must use `with TestClient(app) as c:` to trigger lifespan.
 - Tool surface is intentionally read-only (17 tools, listed in the README MCP table; the source of truth is the `@mcp.tool()` functions in `src/rag/mcp_server.py`): search/retrieve/community, source listing and insights, community runs, theme reports, saved answers, working sets and metadata facets. There is no ingest tool; ingestion, jobs, and worker management are CLI-only. Update the README table when adding a tool.
 

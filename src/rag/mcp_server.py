@@ -19,6 +19,7 @@ import logging
 from typing import Any, Optional
 
 from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from rag.api.auth import KeyStore, get_default_keystore
@@ -27,7 +28,13 @@ log = logging.getLogger(__name__)
 
 
 def _build_server() -> FastMCP:
-    mcp = FastMCP(name="rag")
+    # FastMCP's default only accepts a localhost ``Host`` header, which rejects
+    # every remote client with 421. BearerAuthMiddleware gates each request, so
+    # a DNS-rebinding page has no key to send and the host check is not needed.
+    mcp = FastMCP(
+        name="rag",
+        transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+    )
     # Mount-time path is just "/" so we can attach it cleanly under "/mcp".
     mcp.settings.streamable_http_path = "/"
 
