@@ -70,6 +70,9 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: rag-backend
+    # Run as the host user so files written to the bind mounts under ./data are
+    # owned by it, not root (otherwise scripts/backup.sh cannot read them).
+    user: "${BACKEND_UID:-1000}:${BACKEND_GID:-1000}"
     env_file:
       - .env
     environment:
@@ -80,6 +83,7 @@ services:
       RAG_WORKER_LOG_DIR: /data/worker_logs
       RAG_FRONTEND_ORIGIN: ${RAG_FRONTEND_ORIGIN:-http://localhost}
       RAG_COOKIE_SECURE: ${RAG_COOKIE_SECURE:-false}
+      HOME: /tmp
     volumes:
       - ./data/documents:/data/documents
       - ./data/worker_logs:/data/worker_logs
