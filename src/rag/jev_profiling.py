@@ -13,10 +13,9 @@ Design notes:
   wins. Extra questions are nearly free: the state is billed once per call.
 - `has_tables` / `has_code_blocks` are computed deterministically from the full
   markdown, never via Jev.
-- Profile `domain` (legal|financial|technical|general|medical|policy) and
-  metadata `domain` (legal|financial|technical|medical|general) are separate
-  questions: the metadata domain feeds `/api/sources/facets` and frontend
-  filters and must stay within its 5 values.
+- Profile and metadata domains are separate questions using the shared domain
+  vocabulary; the profile additionally allows `policy`. Both favor the most
+  relevant, specific match to the document's dominant subject.
 """
 
 from __future__ import annotations
@@ -28,6 +27,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from rag import jev
+from rag.domains import DOMAIN_DESCRIPTIONS, DOMAIN_INSTRUCTIONS, PROFILE_DOMAIN_DESCRIPTIONS
 from rag.metadata_extraction import extract_author_source
 from rag.profiling import DocumentProfile
 
@@ -82,20 +82,12 @@ PROFILE_CHOICES: dict[str, tuple[str, dict[str, str]]] = {
         },
     ),
     "profile_domain": (
-        "Which subject domain does this document belong to?",
-        {
-            "legal": "Contracts, laws, regulations, court material, legal analysis.",
-            "financial": "Finance, accounting, investing, banking, markets, financial reporting.",
-            "technical": "Software, engineering, IT, science and technical documentation.",
-            "general": "General interest, business, news or other content fitting no specific domain.",
-            "medical": "Medicine, health care, clinical or biomedical material.",
-            "policy": "Government or organisational policy, governance, standards and compliance rules.",
-        },
+        DOMAIN_INSTRUCTIONS,
+        PROFILE_DOMAIN_DESCRIPTIONS,
     ),
 }
 
-# Metadata choice fields. `metadata_domain` is restricted to EXACTLY these 5
-# values (they feed /api/sources/facets and frontend filters).
+# Metadata choices feed source facets and filters, including custom attributes.
 METADATA_CHOICES: dict[str, tuple[str, dict[str, str]]] = {
     "kind": (
         "What kind of document is this?",
@@ -113,14 +105,8 @@ METADATA_CHOICES: dict[str, tuple[str, dict[str, str]]] = {
         },
     ),
     "metadata_domain": (
-        "Which subject domain does this document belong to?",
-        {
-            "legal": "Contracts, laws, regulations, court material, legal analysis.",
-            "financial": "Finance, accounting, investing, banking, markets, financial reporting.",
-            "technical": "Software, engineering, IT, science and technical documentation.",
-            "medical": "Medicine, health care, clinical or biomedical material.",
-            "general": "General interest, business, news or other content fitting no specific domain.",
-        },
+        DOMAIN_INSTRUCTIONS,
+        DOMAIN_DESCRIPTIONS,
     ),
 }
 
@@ -345,6 +331,9 @@ def profile_from_dict(data: Any) -> DocumentProfile | None:
     try:
         for name, allowed in _PROFILE_VALUES.items():
             target = "domain" if name == "profile_domain" else name
+            # Existing jobs may retain the retired category in a cached profile.
+            if target == "domain" and data.get(target) == "technical":
+                continue
             if data.get(target) not in allowed:
                 return None
         if not isinstance(data.get("has_tables"), bool) or not isinstance(

@@ -8,6 +8,7 @@ from langchain_text_splitters import MarkdownHeaderTextSplitter, RecursiveCharac
 
 from rag import prompts
 from rag.config import settings
+from rag.domains import HIGH_STAKES_DOMAINS
 from rag.profiling import DocumentProfile
 
 _enc = tiktoken.get_encoding("cl100k_base")
@@ -166,7 +167,7 @@ def chunk_document(markdown: str, profile: DocumentProfile) -> list[ChunkData]:
     strategy = select_strategy(profile)
     use_hierarchical = profile.avg_section_length == "long"
     use_propositions = (
-        profile.domain in ("legal", "financial", "medical")
+        profile.domain in HIGH_STAKES_DOMAINS
         and bool(settings.OPENROUTER_API_KEY)
     )
 

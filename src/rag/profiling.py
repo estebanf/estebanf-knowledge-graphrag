@@ -6,6 +6,7 @@ import requests
 
 from rag import prompts
 from rag.config import settings
+from rag.domains import PROFILE_DOMAIN_DESCRIPTIONS
 
 _SAMPLE_CHARS = 3000
 
@@ -62,6 +63,9 @@ def profile_document(markdown: str) -> DocumentProfile:
         content = re.sub(r"^```(?:json)?\s*", "", content)
         content = re.sub(r"\s*```$", "", content)
         data = json.loads(content)
+        domain = data.get("domain")
+        if not isinstance(domain, str) or domain not in PROFILE_DOMAIN_DESCRIPTIONS:
+            domain = "general"
         return DocumentProfile(
             structure_type=data.get("structure_type", "unstructured"),
             heading_consistency=data.get("heading_consistency", "none"),
@@ -70,7 +74,7 @@ def profile_document(markdown: str) -> DocumentProfile:
             avg_section_length=data.get("avg_section_length", "medium"),
             has_tables=bool(data.get("has_tables", False)),
             has_code_blocks=bool(data.get("has_code_blocks", False)),
-            domain=data.get("domain", "general"),
+            domain=domain,
         )
     except Exception:
         return _DEFAULT_PROFILE

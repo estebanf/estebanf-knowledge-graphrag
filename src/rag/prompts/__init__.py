@@ -1,4 +1,5 @@
 """All LLM prompt constants for the RAG system."""
+from rag.domains import PROFILE_DOMAIN_DESCRIPTIONS, domain_prompt
 
 DOCUMENT_PROFILING = """\
 You are a document analyst. Analyze the document excerpt below and classify it.
@@ -12,11 +13,11 @@ Return ONLY a valid JSON object with exactly these fields:
   "avg_section_length": "short|medium|long",
   "has_tables": true|false,
   "has_code_blocks": true|false,
-  "domain": "legal|financial|technical|general|medical|policy"
+  "domain": "__PROFILE_DOMAINS__"
 }
 
-Document excerpt:
-"""
+Domain guidance:
+""".replace("__PROFILE_DOMAINS__", "|".join(PROFILE_DOMAIN_DESCRIPTIONS)) + domain_prompt(PROFILE_DOMAIN_DESCRIPTIONS) + "\n\nDocument excerpt:\n"
 
 CHUNK_VALIDATION = """\
 Evaluate this document chunk for retrieval quality. Score it on:

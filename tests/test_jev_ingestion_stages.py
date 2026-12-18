@@ -27,7 +27,7 @@ JEV_PROFILE = DocumentProfile(
     avg_section_length="long",
     has_tables=True,
     has_code_blocks=False,
-    domain="technical",
+    domain="ai",
 )
 LLM_PROFILE = DocumentProfile(
     structure_type="unstructured",
@@ -39,7 +39,7 @@ LLM_PROFILE = DocumentProfile(
     has_code_blocks=False,
     domain="general",
 )
-JEV_METADATA = {"kind": "report", "domain": "technical", "author": "Jane", "source": "Gartner"}
+JEV_METADATA = {"kind": "report", "domain": "ai", "author": "Jane", "source": "Gartner"}
 
 
 def _chunk(index, parent=None):
@@ -223,7 +223,7 @@ def test_jev_backend_one_call_in_parsing_profile_persisted_and_reused(monkeypatc
     assert parsing["markdown_chars"] == len(MARKDOWN)
     assert parsing["profile_source"] == "jev"
     assert parsing["profile"] == jev_profiling.profile_to_dict(JEV_PROFILE)
-    assert h.completed["profiling"] == {"domain": "technical", "profile_source": "jev"}
+    assert h.completed["profiling"] == {"domain": "ai", "profile_source": "jev"}
     h.mocks.chunk_document.assert_called_once_with(MARKDOWN, JEV_PROFILE)
     # no stage_log read needed when parsing ran in the same run
     assert not any("stage_log -> 'parsing'" in sql for sql, _ in h.sql)
@@ -236,11 +236,20 @@ def test_jev_backend_user_metadata_overrides_extracted_keys(monkeypatch):
 
     assert h.sources_update_metadata() == {
         "kind": "playbook",  # user value wins
-        "domain": "technical",
+        "domain": "ai",
         "author": "Jane",
         "source": "Gartner",
         "team": "x",
     }
+
+
+@pytest.mark.parametrize("backend", ["llm", "jev"])
+@pytest.mark.parametrize("domain", ["banking", "digital_transformation", "custom_domain", "technical"])
+def test_submitted_domain_survives_updated_inference(monkeypatch, backend, domain):
+    h = Harness(monkeypatch, profiling=backend, stored_metadata={"domain": domain})
+    h.mocks.extract_metadata.return_value = {"domain": "ai"}
+    h.run()
+    assert h.sources_update_metadata()["domain"] == domain
 
 
 def test_jev_failure_in_parsing_falls_back_to_llm_for_metadata_and_profile(monkeypatch):
@@ -265,7 +274,7 @@ def test_retry_from_profiling_reuses_persisted_profile(monkeypatch):
     h.mocks.jev_classify.assert_not_called()
     h.mocks.profile_document.assert_not_called()
     h.mocks.extract_profile_and_metadata.assert_not_called()
-    assert h.completed["profiling"] == {"domain": "technical", "profile_source": "jev_cached"}
+    assert h.completed["profiling"] == {"domain": "ai", "profile_source": "jev_cached"}
     h.mocks.chunk_document.assert_called_once_with(MARKDOWN, JEV_PROFILE)
 
 
@@ -276,7 +285,7 @@ def test_retry_from_profiling_recalls_jev_when_profile_absent(monkeypatch):
     h.mocks.jev_classify.assert_called_once_with(MARKDOWN, include_metadata=False)
     h.mocks.profile_document.assert_not_called()
     h.mocks.extract_profile_and_metadata.assert_not_called()
-    assert h.completed["profiling"] == {"domain": "technical", "profile_source": "jev"}
+    assert h.completed["profiling"] == {"domain": "ai", "profile_source": "jev"}
 
 
 def test_retry_from_profiling_malformed_persisted_profile_is_treated_as_absent(monkeypatch):

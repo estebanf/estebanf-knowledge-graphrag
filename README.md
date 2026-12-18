@@ -229,7 +229,11 @@ Two more switches move ingestion quality checks onto Jev. Both default to the le
 
 `MODEL_DOC_PROFILING`, `MODEL_CHUNK_VALIDATION`, `CHUNK_VALIDATION_SAMPLE_RATE` and `CHUNK_VALIDATION_SAMPLE_RATE_HIGH_STAKES` are used only by the `llm` backends. `MODEL_METADATA_EXTRACTION` is still used with `PROFILING_BACKEND=jev`, but only to extract `author` and `source`.
 
-**`PROFILING_BACKEND=jev`.** The `parsing` stage makes ONE Jev call on the first ~6000 characters of the markdown. It answers every `DocumentProfile` choice (`structure_type`, `heading_consistency`, `content_density`, `primary_content_type`, `avg_section_length`, profile `domain`) and the metadata `kind` and `domain` (metadata `domain` stays one of `legal | financial | technical | medical | general`, so `/api/sources/facets` and the frontend filters are unaffected). Jev favours the first option of a choice, so every choice is asked twice in the same call with the option order reversed, and the two probability distributions are averaged before taking the winner. `has_tables` and `has_code_blocks` are computed in code from the markdown (table separator rows, fenced code blocks), not by Jev. Jev cannot write free text, so one small LLM call (`MODEL_METADATA_EXTRACTION`) asks only for `author` and `source` and runs concurrently with the Jev call. User-submitted metadata still overrides extracted keys.
+**`PROFILING_BACKEND=jev`.** The `parsing` stage makes ONE Jev call on the first ~6000 characters of the markdown. It answers every `DocumentProfile` choice (`structure_type`, `heading_consistency`, `content_density`, `primary_content_type`, `avg_section_length`, profile `domain`) and the metadata `kind` and `domain` (source and profile domain choices are defined in `src/rag/domains.py`; the profile also allows `policy`). Jev favours the first option of a choice, so every choice is asked twice in the same call with the option order reversed, and the two probability distributions are averaged before taking the winner. `has_tables` and `has_code_blocks` are computed in code from the markdown (table separator rows, fenced code blocks), not by Jev. Jev cannot write free text, so one small LLM call (`MODEL_METADATA_EXTRACTION`) asks only for `author` and `source` and runs concurrently with the Jev call. User-submitted metadata still overrides extracted keys.
+
+Automatic source domain choices are `legal`, `financial`, `medical`, `general`, `insurance`, `manufacturing`, `banking`, `government`, `ai`, `digital_transformation`, `automation`, `cybersecurity`, `cloud`, `erp`, `crm`, `saas` and `modernization`. Jev chooses the most relevant, specific match to the document’s dominant subject, ignoring incidental keywords or tools. It prefers Banking or Insurance over Financial when that industry is central, and uses General only when no specific category fits. The LLM metadata and profile fallbacks use the same definitions; invalid metadata domains are omitted, and invalid profile domains fall back to `general`.
+
+`technical` is retired from automatic inference. Existing sources and cached profiles retain their stored values; CLI/API metadata overrides still win and can contain custom domains. This change does not reclassify existing sources. New categories appear in metadata field/value suggestions and counted facets when sources carry them. Banking and Insurance retain the financial-domain rules for proposition chunking and LLM validation sampling. No database migration is required; rebuild the backend image to deploy the classifier changes.
 
 The profile is stored in the parsing stage's `stage_log` output (`{"markdown_chars": ..., "profile": {...}, "profile_source": "jev"}`); the `profiling` stage reads it from there (no second call). If you retry from `profiling` the stored profile is reused; if it is absent (for example the job ran with `llm` before) the stage makes a profile-only Jev call. The profiling stage output keeps `domain` and adds `profile_source` (`jev`, `jev_cached` or `llm_fallback`). Any Jev failure logs a warning and falls back to the legacy `extract_metadata` / `profile_document` LLM calls; the job never fails because of Jev. Stage names and order are unchanged.
 
@@ -595,7 +599,7 @@ Examples:
 
 ```bash
 venv/bin/rag ingest test_documents/Play\ 2.md
-venv/bin/rag ingest test_documents --metadata kind=report --metadata domain=technical
+venv/bin/rag ingest test_documents --metadata kind=report --metadata domain=ai
 venv/bin/rag ingest report.pdf --name "Quarterly Report" --metadata team=platform
 ```
 
@@ -1075,7 +1079,7 @@ Examples:
 ```bash
 venv/bin/rag retrieve "What topics are covered in the ingested reports?"
 venv/bin/rag retrieve "What changed?" --source-id <source_uuid> --source-id <source_uuid>
-venv/bin/rag retrieve "What topics are covered?" --filter kind=report --filter domain=technical
+venv/bin/rag retrieve "What topics are covered?" --filter kind=report --filter domain=ai
 venv/bin/rag retrieve "What topics are covered?" \
   --seed-count 3 \
   --result-count 2 \

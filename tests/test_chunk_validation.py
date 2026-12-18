@@ -1,4 +1,5 @@
 import math
+import pytest
 from unittest.mock import patch, MagicMock
 from rag.chunking import ChunkData
 from rag.chunk_validation import validate_chunks
@@ -53,7 +54,8 @@ def test_validate_chunks_too_many_failures(monkeypatch):
     assert result is False
 
 
-def test_validate_chunks_high_stakes_domain_samples_more(monkeypatch):
+@pytest.mark.parametrize("domain", ["legal", "financial", "medical", "banking", "insurance"])
+def test_validate_chunks_high_stakes_domain_samples_more(monkeypatch, domain):
     monkeypatch.setattr("rag.chunk_validation.settings.OPENROUTER_API_KEY", "test-key")
     monkeypatch.setattr("rag.chunk_validation.settings.CHUNK_VALIDATION_SAMPLE_RATE", 0.10)
     monkeypatch.setattr("rag.chunk_validation.settings.CHUNK_VALIDATION_SAMPLE_RATE_HIGH_STAKES", 0.25)
@@ -66,14 +68,12 @@ def test_validate_chunks_high_stakes_domain_samples_more(monkeypatch):
         return _mock_pass_response()
 
     with patch("rag.chunk_validation.requests.post", side_effect=counting_post):
-        validate_chunks(chunks, domain="legal")
+        validate_chunks(chunks, domain=domain)
 
     assert call_count == 25  # 25% of 100
 
 
 # --- Jev backend (CHUNK_VALIDATION_BACKEND=jev) -----------------------------
-
-import pytest
 
 from rag import chunk_validation as cv
 

@@ -1,4 +1,5 @@
 from unittest.mock import patch, MagicMock
+import pytest
 from rag.profiling import DocumentProfile
 from rag.chunking import _split_markdown_header, chunk_document, ChunkData, select_strategy
 
@@ -88,7 +89,8 @@ def test_chunk_document_no_api_key_skips_propositions(monkeypatch):
     assert all(c.chunking_strategy != "proposition" for c in chunks)
 
 
-def test_proposition_chunking_called_for_legal_domain(monkeypatch):
+@pytest.mark.parametrize("domain", ["legal", "financial", "medical", "banking", "insurance"])
+def test_proposition_chunking_called_for_high_stakes_domain(monkeypatch, domain):
     monkeypatch.setattr("rag.chunking.settings.OPENROUTER_API_KEY", "test-key")
     mock_resp = MagicMock()
     mock_resp.raise_for_status = MagicMock()
@@ -96,7 +98,7 @@ def test_proposition_chunking_called_for_legal_domain(monkeypatch):
         "choices": [{"message": {"content": '["Fact one.", "Fact two.", "Fact three."]'}}]
     }
     with patch("rag.chunking.requests.post", return_value=mock_resp):
-        profile = _make_profile(domain="legal")
+        profile = _make_profile(domain=domain)
         chunks = chunk_document(LEGAL_MD, profile)
     proposition_chunks = [c for c in chunks if c.chunking_strategy == "proposition"]
     assert len(proposition_chunks) > 0

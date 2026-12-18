@@ -11,6 +11,7 @@ import requests
 from rag import jev, prompts
 from rag.chunking import ChunkData
 from rag.config import settings
+from rag.domains import HIGH_STAKES_DOMAINS
 
 log = logging.getLogger(__name__)
 
@@ -55,7 +56,7 @@ def validate_chunks(
 
     if is_first_of_new_type:
         sample_rate = 1.0
-    elif domain in ("legal", "financial", "medical"):
+    elif domain in HIGH_STAKES_DOMAINS:
         sample_rate = settings.CHUNK_VALIDATION_SAMPLE_RATE_HIGH_STAKES
     else:
         sample_rate = settings.CHUNK_VALIDATION_SAMPLE_RATE

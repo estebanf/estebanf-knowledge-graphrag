@@ -50,7 +50,7 @@ WINNERS = {
     "avg_section_length": "long",
     "profile_domain": "policy",
     "kind": "guide",
-    "metadata_domain": "technical",
+    "metadata_domain": "ai",
 }
 
 
@@ -80,9 +80,7 @@ def test_profile_option_sets_match_document_profile_vocabulary():
         "prose", "tabular", "mixed", "qa_pairs", "code", "transcript",
     ]
     assert list(jp.PROFILE_CHOICES["avg_section_length"][1]) == ["short", "medium", "long"]
-    assert list(jp.PROFILE_CHOICES["profile_domain"][1]) == [
-        "legal", "financial", "technical", "general", "medical", "policy",
-    ]
+    assert set(jp.PROFILE_CHOICES["profile_domain"][1]) == set(jp.METADATA_DOMAINS) | {"policy"}
 
 
 def test_kind_and_metadata_domain_options():
@@ -90,9 +88,11 @@ def test_kind_and_metadata_domain_options():
         "transcript", "paper", "article", "report", "infographic",
         "playbook", "guide", "policy", "specification", "other",
     ]
-    # EXACTLY these 5 (feeds /api/sources/facets and frontend filters).
+    # Automatic source domains, including the industry and technology categories.
     assert set(jp.METADATA_CHOICES["metadata_domain"][1]) == {
-        "legal", "financial", "technical", "medical", "general",
+        "legal", "financial", "medical", "general", "insurance", "manufacturing",
+        "banking", "government", "ai", "digital_transformation", "automation",
+        "cybersecurity", "cloud", "erp", "crm", "saas", "modernization",
     }
     assert "policy" not in jp.METADATA_CHOICES["metadata_domain"][1]
 
@@ -176,17 +176,17 @@ def test_average_choice_raises_without_usable_answers():
         jp.average_choice({"f__a": {"choice": "nope", "probabilities": {"nope": 1.0}}}, "f", ["x"])
 
 
-def test_metadata_domain_restricted_to_five_values():
+def test_metadata_domain_restricted_to_catalog_values():
     answers = _all_answers(WINNERS)
     # Jev "votes" for a value outside the allowed set; it must be ignored.
     for key in jp._ab_keys("metadata_domain"):
         answers[key] = {
             "choice": "policy",
             "probabilities": {"policy": 0.9, "legal": 0.02, "financial": 0.02,
-                              "technical": 0.04, "medical": 0.01, "general": 0.01},
+                              "ai": 0.04, "medical": 0.01, "general": 0.01},
         }
     result = jp.classify_from_answers(answers, "# doc")
-    assert result.metadata_domain == "technical"
+    assert result.metadata_domain == "ai"
     assert result.metadata_domain in jp.METADATA_DOMAINS
 
 
@@ -231,7 +231,7 @@ def test_classify_from_answers_builds_profile_and_metadata():
         domain="policy",
     )
     assert result.kind == "guide"
-    assert result.metadata_domain == "technical"
+    assert result.metadata_domain == "ai"
     assert result.usage == {"cost": 1e-6}
     assert set(result.confidence) == set(WINNERS)
 
@@ -326,7 +326,7 @@ def test_extract_profile_and_metadata_combines_jev_and_llm(monkeypatch):
 
     metadata, classification = jp.extract_profile_and_metadata("# doc")
 
-    assert metadata == {"kind": "guide", "domain": "technical", "author": "Jane", "source": "Gartner"}
+    assert metadata == {"kind": "guide", "domain": "ai", "author": "Jane", "source": "Gartner"}
     assert classification.profile.domain == "policy"
     author_mock.assert_called_once_with("# doc")
 
@@ -338,7 +338,7 @@ def test_extract_profile_and_metadata_tolerates_author_source_failure(monkeypatc
     )
     monkeypatch.setattr(jp, "extract_author_source", lambda markdown: {})
     metadata, _ = jp.extract_profile_and_metadata("# doc")
-    assert metadata == {"kind": "guide", "domain": "technical"}
+    assert metadata == {"kind": "guide", "domain": "ai"}
 
 
 def test_extract_profile_and_metadata_raises_when_jev_fails(monkeypatch):

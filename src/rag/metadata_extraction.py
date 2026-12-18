@@ -4,6 +4,7 @@ import re
 import requests
 
 from rag.config import settings
+from rag.domains import DOMAIN_DESCRIPTIONS, domain_prompt
 
 _SAMPLE_CHARS = 2000
 
@@ -14,13 +15,13 @@ Fields:
 - kind: one of transcript, paper, article, report, infographic, playbook, guide, policy, specification, other
 - author: author name if detectable, otherwise null
 - source: publication, company, or origin if detectable, otherwise null
-- domain: one of legal, financial, technical, medical, general
+- domain: choose one value using the domain guidance below
 
 Respond with ONLY a valid JSON object. No explanation. Example:
-{"kind": "report", "author": "Jane Smith", "source": "Gartner", "domain": "technical"}
+{"kind": "report", "author": "Jane Smith", "source": "Gartner", "domain": "ai"}
 
-Document:
-"""
+Domain guidance:
+""" + domain_prompt(DOMAIN_DESCRIPTIONS) + "\n\nDocument:\n"
 
 
 _AUTHOR_SOURCE_PROMPT = """\
@@ -109,9 +110,12 @@ def extract_metadata(markdown: str) -> dict:
         content = re.sub(r"\s*```$", "", content)
 
         extracted = json.loads(content)
-        return {
+        metadata = {
             k: extracted.get(k)
             for k in ("kind", "author", "source", "domain")
         }
+        if not isinstance(metadata["domain"], str) or metadata["domain"] not in DOMAIN_DESCRIPTIONS:
+            del metadata["domain"]
+        return metadata
     except Exception:
         return {}
