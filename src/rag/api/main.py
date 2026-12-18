@@ -18,6 +18,7 @@ from rag.api.routes.chunks import router as chunks_router
 from rag.api.routes.community import router as community_router
 from rag.api.routes.insights import router as insights_router
 from rag.api.routes.ingest import router as ingest_router
+from rag.api.routes.interface import router as interface_router
 from rag.api.routes.jobs import router as jobs_router
 from rag.api.routes.prepare import router as prepare_router
 from rag.api.routes.retrieve import router as retrieve_router
@@ -132,6 +133,7 @@ def create_app() -> FastAPI:
     # Gated routers — every request must produce a Principal.
     gated = [Depends(principal_dep)]
     app.include_router(search_router, dependencies=gated)
+    app.include_router(interface_router, dependencies=gated)
     app.include_router(retrieve_router, dependencies=gated)
     app.include_router(answer_router, dependencies=gated)
     app.include_router(answers_router, dependencies=gated)
@@ -140,7 +142,6 @@ def create_app() -> FastAPI:
     app.include_router(insights_router, dependencies=gated)
     app.include_router(community_router, dependencies=gated)
     app.include_router(themes_router, dependencies=gated)
-    app.include_router(answers_router, dependencies=gated)
     app.include_router(working_sets_router, dependencies=gated)
     app.include_router(ingest_router, dependencies=gated)
     app.include_router(prepare_router, dependencies=gated)

@@ -1,149 +1,351 @@
-import { useEffect, useState } from "react";
-import ReactMarkdown from "react-markdown";
-
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { SourceDetail, SourceInsight } from "../lib/api";
-import { getSourceInsights } from "../lib/api";
+import { authFetch, getSourceInsights } from "../lib/api";
+import { responseError } from "../lib/interface";
 import { sourceTitle } from "../lib/sourceDisplay";
+import MetadataEditor from "./MetadataEditor";
+import Markdown from "./Markdown";
+import Icon from "./Icon";
+import ConfirmDialog from "./ConfirmDialog";
+import { useMedia } from "../lib/useMedia";
 
-type SourcePanelProps = {
+type Props = {
   source: SourceDetail | null;
   loading: boolean;
   error: string | null;
   onClose: () => void;
+  onUpdated?: (source: SourceDetail) => void;
+  onDeleted?: () => void;
 };
-
-type Tab = "content" | "insights";
-
-function chunkLabel(insight: SourceInsight): string {
-  if (insight.chunk_index === null || insight.chunk_index === undefined) {
-    return "chunk";
-  }
-  return `chunk ${insight.chunk_index}`;
-}
-
-export default function SourcePanel({ source, loading, error, onClose }: SourcePanelProps) {
-  const [tab, setTab] = useState<Tab>("content");
+export default function SourcePanel({
+  source,
+  loading,
+  error,
+  onClose,
+  onUpdated,
+  onDeleted,
+}: Props) {
+  const compact = useMedia("(max-width: 900px)");
+  const [tab, setTab] = useState("content");
   const [insights, setInsights] = useState<SourceInsight[]>([]);
   const [insightsLoading, setInsightsLoading] = useState(false);
-  const [insightsError, setInsightsError] = useState<string | null>(null);
-  const [copiedInsightId, setCopiedInsightId] = useState<string | null>(null);
-
+  const [insightsError, setInsightsError] = useState("");
+  const [feedback, setFeedback] = useState("");
+  const [dirty, setDirty] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [hard, setHard] = useState(false);
+  const ref = useRef<HTMLElement>(null);
+  const latestSourceId = useRef(source?.source_id);
+  latestSourceId.current = source?.source_id;
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  const open = Boolean(source || loading || error);
+  function close() {
+    if (dirty && !window.confirm("Discard unsaved metadata changes?")) return;
+    onClose();
+  }
   useEffect(() => {
     setTab("content");
-    setInsights([]);
-    setInsightsError(null);
+    setDirty(false);
+    setFeedback("");
+    setConfirm(false);
+    setHard(false);
   }, [source?.source_id]);
-
   useEffect(() => {
-    if (tab !== "insights" || !source || insightsLoading || insights.length > 0) return;
+    if (!open) return;
+    const previous = document.activeElement as HTMLElement | null;
+    ref.current?.querySelector<HTMLButtonElement>(".close-button")?.focus();
+    return () => {
+      if (previous?.isConnected) previous.focus();
+    };
+  }, [open]);
+  useEffect(() => {
+    if (tab !== "insights" || !source) return;
+    let active = true;
     setInsightsLoading(true);
-    setInsightsError(null);
+    setInsightsError("");
     getSourceInsights(source.source_id)
-      .then((resp) => setInsights(resp.insights ?? []))
-      .catch((e) => setInsightsError(e instanceof Error ? e.message : "Failed to load insights"))
-      .finally(() => setInsightsLoading(false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+      .then((r) => {
+        if (active) setInsights(r.insights || []);
+      })
+      .catch((e) => {
+        if (active) setInsightsError(e.message);
+      })
+      .finally(() => {
+        if (active) setInsightsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [tab, source?.source_id]);
-
-  async function copyInsightText(insight: SourceInsight) {
-    await navigator.clipboard.writeText(insight.insight);
-    setCopiedInsightId(insight.insight_id);
-    window.setTimeout(() => setCopiedInsightId(null), 1200);
+  async function copy(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setFeedback("Copied");
+    } catch (e) {
+      setFeedback(e instanceof Error ? e.message : "Unable to copy");
+    }
   }
-
+  async function remove() {
+    if (!source) return;
+    setDeleting(true);
+    try {
+      const response = await authFetch(
+        `/api/sources/${source.source_id}?hard=${hard}`,
+        { method: "DELETE" },
+      );
+      if (!response.ok) throw await responseError(response);
+      onDeleted?.();
+      if (latestSourceId.current === source.source_id) closeRef.current();
+    } catch (e) {
+      setFeedback(e instanceof Error ? e.message : "Unable to delete source");
+    } finally {
+      setDeleting(false);
+      setConfirm(false);
+    }
+  }
+  if (!open) return null;
   return (
-    <aside aria-label="Source Preview" className={`source-panel${source || loading || error ? " source-panel--open" : ""}`} role="complementary">
+    <aside
+      ref={ref}
+      aria-label="Source preview"
+      role={compact ? "dialog" : "complementary"}
+      aria-modal={compact ? true : undefined}
+      className="source-panel source-panel--open"
+      onKeyDown={(e) => {
+        if ((e.target as HTMLElement).closest("dialog")) return;
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          close();
+        }
+        if (
+          e.key === "Tab" &&
+          window.matchMedia("(max-width: 900px)").matches
+        ) {
+          const focusables = Array.from(
+            ref.current?.querySelectorAll<HTMLElement>(
+              "button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary",
+            ) || [],
+          ).filter((el) => el.getClientRects().length);
+          const first = focusables[0],
+            last = focusables[focusables.length - 1];
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last?.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first?.focus();
+          }
+        }
+      }}
+    >
       <div className="source-panel__frame">
-        <div className="source-panel__header">
-          <div>
-            <p className="eyebrow">Source preview</p>
-            <h2>{source ? sourceTitle(source, "Markdown source") : "Markdown source"}</h2>
-          </div>
-          <button className="close-button" type="button" onClick={onClose}>
-            Close
+        <div className="source-panel__toolbar">
+          <span>
+            <Icon name="source" />
+            Source inspector
+          </span>
+          <button type="button" className="close-button" onClick={close}>
+            <Icon name="back" />
+            <span>Back to results</span>
           </button>
         </div>
-        {source && !loading && !error ? (
-          <div className="source-detail-tabs" role="tablist" aria-label="Source detail tabs">
-            <button
-              aria-selected={tab === "content"}
-              className={`source-detail-tab${tab === "content" ? " source-detail-tab--active" : ""}`}
-              role="tab"
-              type="button"
-              onClick={() => setTab("content")}
+        <div className="source-panel__scroll">
+          {source && !loading && !error ? (
+            <>
+              <div className="source-panel__header">
+                <h2>{sourceTitle(source, "Source")}</h2>
+                <p>
+                  {String(
+                    source.metadata.source ||
+                      source.metadata.author ||
+                      source.file_name ||
+                      "",
+                  )}
+                </p>
+              </div>
+              <div
+                className="source-detail-tabs"
+                style={
+                  {
+                    "--active-tab": ["content", "insights", "metadata"].indexOf(
+                      tab,
+                    ),
+                  } as CSSProperties
+                }
+                aria-label="Source sections"
+              >
+                {["content", "insights", "metadata"].map((t) => (
+                  <button
+                    key={t}
+                    className={`source-detail-tab${tab === t ? " source-detail-tab--active" : ""}`}
+                    type="button"
+                    aria-pressed={tab === t}
+                    onClick={() => {
+                      if (
+                        tab === "metadata" &&
+                        dirty &&
+                        t !== "metadata" &&
+                        !window.confirm("Discard unsaved metadata changes?")
+                      )
+                        return;
+                      if (t !== "metadata") setDirty(false);
+                      setTab(t);
+                    }}
+                  >
+                    {t[0].toUpperCase() + t.slice(1)}
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : null}
+          {loading ? (
+            <div
+              className="loading-evidence"
+              role="status"
+              aria-label="Loading source"
             >
-              Content
-            </button>
-            <button
-              aria-selected={tab === "insights"}
-              className={`source-detail-tab${tab === "insights" ? " source-detail-tab--active" : ""}`}
-              role="tab"
-              type="button"
-              onClick={() => setTab("insights")}
-            >
-              Insights
-            </button>
-          </div>
-        ) : null}
-        {loading && <p className="panel-state">Loading source...</p>}
-        {error && <p className="panel-state panel-state--error">{error}</p>}
-        {source && !loading && !error && tab === "content" ? (
-          <div className="source-panel__body">
-            <div className="source-panel__meta">
-              <span>{source.metadata.source || "Local corpus"}</span>
-              <span>{source.file_name}</span>
+              <span />
+              <span />
+              <span />
             </div>
-            <ReactMarkdown>{source.markdown_content}</ReactMarkdown>
-          </div>
-        ) : null}
-        {source && !loading && !error && tab === "insights" ? (
-          <div className="source-panel__body">
-            {insightsLoading ? <p className="panel-state">Loading insights...</p> : null}
-            {insightsError ? <p className="panel-state panel-state--error">{insightsError}</p> : null}
-            {!insightsLoading && !insightsError && insights.length === 0 ? (
-              <p className="panel-state">No insights extracted for this source.</p>
-            ) : null}
-            <div className="source-insights-list">
-              {insights.map((insight) => (
-                <article className="source-insight-card" key={`${insight.chunk_id}-${insight.insight_id}`}>
-                  <div className="source-insight-card__topline">
-                    <span>{chunkLabel(insight)}</span>
-                    <span>{insight.chunk_id.slice(0, 8)}</span>
-                    <div className="feedback-anchor">
-                      <button
-                        aria-label="Copy insight text"
-                        className="icon-button source-copy-button"
-                        type="button"
-                        onClick={() => copyInsightText(insight)}
-                      >
-                        ⧉
-                      </button>
-                      {copiedInsightId === insight.insight_id ? (
-                        <span className="copy-popper" role="status">
-                          Insight copied
-                        </span>
+          ) : null}
+          {error ? (
+            <p role="alert" className="panel-state panel-state--error">
+              {error}
+            </p>
+          ) : null}
+          {source && !loading && !error ? (
+            <div className="source-panel__body">
+              {tab === "content" ? (
+                <>
+                  <Markdown>{source.markdown_content}</Markdown>
+                  <a
+                    className="secondary-button"
+                    href={`/api/sources/${source.source_id}/download`}
+                  >
+                    <Icon name="download" />
+                    Download source
+                  </a>
+                </>
+              ) : tab === "insights" ? (
+                <>
+                  {insightsLoading ? (
+                    <p className="panel-state">Loading insights…</p>
+                  ) : insightsError ? (
+                    <p className="panel-state--error" role="alert">
+                      {insightsError}
+                    </p>
+                  ) : (
+                    <>
+                      <div className="source-insights-toolbar">
+                        <span>{insights.length} linked insights</span>
+                        <button
+                          className="icon-button"
+                          aria-label="Copy source insights JSON"
+                          onClick={() =>
+                            void copy(JSON.stringify(insights, null, 2))
+                          }
+                        >
+                          <Icon name="copy" />
+                        </button>
+                      </div>
+                      {!insights.length ? (
+                        <p className="panel-state">
+                          No insights extracted for this source.
+                        </p>
                       ) : null}
-                    </div>
-                  </div>
-                  <p>{insight.insight}</p>
-                  <div className="source-insight-topics" aria-label="Connection topics">
-                    {insight.topics.length > 0 ? (
-                      insight.topics.map((topic) => (
-                        <span className="source-insight-topic" key={`${insight.insight_id}-${topic}`}>
-                          {topic}
-                        </span>
-                      ))
-                    ) : (
-                      <span className="source-insight-topic">extracted</span>
-                    )}
-                  </div>
-                  {insight.chunk_preview ? <blockquote>{insight.chunk_preview}</blockquote> : null}
-                </article>
-              ))}
+                      {insights.map((insight, i) => (
+                        <article
+                          className="source-insight-card"
+                          key={`${insight.chunk_id}-${insight.insight_id}`}
+                        >
+                          <div className="source-insight-card__topline">
+                            <span>Chunk {insight.chunk_index ?? i}</span>
+                            <button
+                              className="icon-button"
+                              aria-label="Copy insight text"
+                              onClick={() => void copy(insight.insight)}
+                            >
+                              <Icon name="copy" />
+                            </button>
+                          </div>
+                          <Markdown>{insight.insight}</Markdown>
+                          {insight.topics.length ? (
+                            <p className="source-insight-topics">
+                              Topics: {insight.topics.join(", ")}
+                            </p>
+                          ) : null}
+                          {insight.chunk_preview ? (
+                            <details>
+                              <summary>Supporting passage</summary>
+                              <Markdown>{insight.chunk_preview}</Markdown>
+                            </details>
+                          ) : null}
+                        </article>
+                      ))}
+                    </>
+                  )}
+                </>
+              ) : (
+                <>
+                  <MetadataEditor
+                    key={source.source_id}
+                    source={source}
+                    onSaved={(s) => onUpdated?.(s)}
+                    onDirty={setDirty}
+                  />
+                  <details className="source-danger">
+                    <summary>Delete source</summary>
+                    <p>Remove this source from the library.</p>
+                    <label className="switch">
+                      <input
+                        type="checkbox"
+                        checked={hard}
+                        onChange={(e) => setHard(e.target.checked)}
+                      />
+                      Permanently delete stored artifacts{" "}
+                      <span className="field-default">Default: off</span>
+                    </label>
+                    <button
+                      className="danger-button"
+                      type="button"
+                      disabled={deleting}
+                      onClick={() => setConfirm(true)}
+                    >
+                      Review deletion
+                    </button>
+                  </details>
+                </>
+              )}
+              {feedback ? (
+                <p className="feedback-message" role="status">
+                  {feedback}
+                </p>
+              ) : null}
             </div>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </div>
+      {confirm ? (
+        <ConfirmDialog
+          title={
+            hard
+              ? "Permanently delete this source?"
+              : "Remove source from the library?"
+          }
+          onCancel={() => setConfirm(false)}
+          onConfirm={() => remove()}
+        >
+          <p>
+            {hard
+              ? "The source, its stored file, chunks, and source artifacts will be permanently removed."
+              : "The source will be marked deleted. Its stored artifacts will remain."}
+          </p>
+          <p>{source ? sourceTitle(source) : ""}</p>
+        </ConfirmDialog>
+      ) : null}
     </aside>
   );
 }

@@ -1,6 +1,15 @@
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from rag.retrieval import HybridSearchResults, InsightSearchResult, RetrievalCandidate, _expand_chunk_texts, hybrid_search, sparse_retrieve
+
+
+@pytest.fixture(autouse=True)
+def offline_query_embedding(monkeypatch):
+    # The coordinator embeds once before calling the mocked retrieval legs.
+    # Unit tests must not spend provider credits or depend on DNS/network access.
+    monkeypatch.setattr("rag.retrieval.get_embeddings", lambda *args, **kwargs: [[0.1] * 4096])
 
 
 def _candidate(chunk_id: str, score: float = 0.8) -> RetrievalCandidate:

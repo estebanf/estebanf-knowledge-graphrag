@@ -1,0 +1,5044 @@
+{
+  "schema": {
+    "openapi": "3.1.0",
+    "info": {
+      "title": "RAG Explorer API",
+      "version": "0.1.0"
+    },
+    "paths": {
+      "/api/health": {
+        "get": {
+          "summary": "Health",
+          "operationId": "health_api_health_get",
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "type": "object",
+                    "title": "Response Health Api Health Get"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/auth/login": {
+        "post": {
+          "tags": [
+            "auth"
+          ],
+          "summary": "Login",
+          "operationId": "login_api_auth_login_post",
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginRequest"
+                }
+              }
+            },
+            "required": true
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/LoginResponse"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/auth/logout": {
+        "post": {
+          "tags": [
+            "auth"
+          ],
+          "summary": "Logout",
+          "operationId": "logout_api_auth_logout_post",
+          "responses": {
+            "204": {
+              "description": "Successful Response"
+            }
+          }
+        }
+      },
+      "/api/auth/me": {
+        "get": {
+          "tags": [
+            "auth"
+          ],
+          "summary": "Me",
+          "operationId": "me_api_auth_me_get",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/MeResponse"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/search": {
+        "post": {
+          "tags": [
+            "search"
+          ],
+          "summary": "Search",
+          "operationId": "search_api_search_post",
+          "parameters": [],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/SearchResponse"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/interface": {
+        "get": {
+          "tags": [
+            "interface"
+          ],
+          "summary": "Interface Contract",
+          "description": "Field descriptions, constraints and effective defaults for web forms.",
+          "operationId": "interface_contract_api_interface_get",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "title": "Response Interface Contract Api Interface Get"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/retrieve": {
+        "post": {
+          "tags": [
+            "retrieve"
+          ],
+          "summary": "Retrieve Route",
+          "operationId": "retrieve_route_api_retrieve_post",
+          "parameters": [],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetrieveRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "title": "Response Retrieve Route Api Retrieve Post"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/answer/models": {
+        "get": {
+          "tags": [
+            "answer"
+          ],
+          "summary": "Answer Models",
+          "operationId": "answer_models_api_answer_models_get",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "title": "Response Answer Models Api Answer Models Get"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/answer/stream": {
+        "post": {
+          "tags": [
+            "answer"
+          ],
+          "summary": "Answer Stream",
+          "operationId": "answer_stream_api_answer_stream_post",
+          "parameters": [],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {}
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/answers": {
+        "get": {
+          "tags": [
+            "answers"
+          ],
+          "summary": "List Answers Api",
+          "operationId": "list_answers_api_api_answers_get",
+          "parameters": [
+            {
+              "name": "limit",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "default": 20,
+                "title": "Limit"
+              }
+            },
+            {
+              "name": "offset",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "default": 0,
+                "title": "Offset"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "title": "Response List Answers Api Api Answers Get"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "post": {
+          "tags": [
+            "answers"
+          ],
+          "summary": "Save Answer",
+          "operationId": "save_answer_api_answers_post",
+          "parameters": [],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedAnswerCreate"
+                }
+              }
+            },
+            "required": true
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "title": "Response Save Answer Api Answers Post"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/answers/{answer_id}": {
+        "get": {
+          "tags": [
+            "answers"
+          ],
+          "summary": "Get Answer",
+          "operationId": "get_answer_api_answers__answer_id__get",
+          "parameters": [
+            {
+              "name": "answer_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "title": "Answer Id"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "title": "Response Get Answer Api Answers  Answer Id  Get"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "delete": {
+          "tags": [
+            "answers"
+          ],
+          "summary": "Delete Answer",
+          "operationId": "delete_answer_api_answers__answer_id__delete",
+          "parameters": [
+            {
+              "name": "answer_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "title": "Answer Id"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "title": "Response Delete Answer Api Answers  Answer Id  Delete"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/sources/metadata-fields": {
+        "get": {
+          "tags": [
+            "sources"
+          ],
+          "summary": "Metadata Fields",
+          "description": "All metadata field names present on active sources, including custom fields.",
+          "operationId": "metadata_fields_api_sources_metadata_fields_get",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "title": "Response Metadata Fields Api Sources Metadata Fields Get"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/sources/metadata-values": {
+        "get": {
+          "tags": [
+            "sources"
+          ],
+          "summary": "Metadata Values",
+          "description": "Suggest existing metadata values without loading the full value catalog.",
+          "operationId": "metadata_values_api_sources_metadata_values_get",
+          "parameters": [
+            {
+              "name": "key",
+              "in": "query",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "description": "Metadata field to autocomplete.",
+                "title": "Key"
+              },
+              "description": "Metadata field to autocomplete."
+            },
+            {
+              "name": "q",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "string",
+                "maxLength": 500,
+                "description": "Case-insensitive literal substring of a metadata value.",
+                "default": "",
+                "title": "Q"
+              },
+              "description": "Case-insensitive literal substring of a metadata value."
+            },
+            {
+              "name": "limit",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "maximum": 100,
+                "minimum": 1,
+                "default": 20,
+                "title": "Limit"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "title": "Response Metadata Values Api Sources Metadata Values Get"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/sources/metadata": {
+        "patch": {
+          "tags": [
+            "sources"
+          ],
+          "summary": "Bulk Update Metadata",
+          "description": "Atomically patch chosen metadata fields on a selection of active sources.",
+          "operationId": "bulk_update_metadata_api_sources_metadata_patch",
+          "parameters": [],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkMetadataUpdate"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "title": "Response Bulk Update Metadata Api Sources Metadata Patch"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/sources/{source_id}/metadata": {
+        "patch": {
+          "tags": [
+            "sources"
+          ],
+          "summary": "Update Source Metadata",
+          "description": "Edit or add source metadata without re-ingesting the document.",
+          "operationId": "update_source_metadata_api_sources__source_id__metadata_patch",
+          "parameters": [
+            {
+              "name": "source_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "title": "Source Id"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceMetadataUpdate"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/SourceDetail"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/sources/facets": {
+        "get": {
+          "tags": [
+            "sources"
+          ],
+          "summary": "Get Facets",
+          "description": "Which metadata values can be filtered on, with source counts and the date range.\n\nWith selections each key is counted against the other keys' selections, so\nchoosing ``filter=kind:youtube`` leaves only YouTube channels under ``source``.",
+          "operationId": "get_facets_api_sources_facets_get",
+          "parameters": [
+            {
+              "name": "key",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Metadata keys to list values for (repeatable). Default: kind, source, domain, author, show, substack, publisher.",
+                "title": "Key"
+              },
+              "description": "Metadata keys to list values for (repeatable). Default: kind, source, domain, author, show, substack, publisher."
+            },
+            {
+              "name": "filter",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Metadata filter key:value. Repeat a key to match any of its values; different keys are AND-ed. Use (none) as the value for sources without the key.",
+                "title": "Filter"
+              },
+              "description": "Metadata filter key:value. Repeat a key to match any of its values; different keys are AND-ed. Use (none) as the value for sources without the key."
+            },
+            {
+              "name": "metadata",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Older spelling of filter.",
+                "title": "Metadata"
+              },
+              "description": "Older spelling of filter."
+            },
+            {
+              "name": "date_from",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Only sources dated on or after YYYY-MM-DD.",
+                "title": "Date From"
+              },
+              "description": "Only sources dated on or after YYYY-MM-DD."
+            },
+            {
+              "name": "date_to",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Only sources dated on or before YYYY-MM-DD.",
+                "title": "Date To"
+              },
+              "description": "Only sources dated on or before YYYY-MM-DD."
+            },
+            {
+              "name": "source_id",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Restrict to these source UUIDs.",
+                "title": "Source Id"
+              },
+              "description": "Restrict to these source UUIDs."
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "title": "Response Get Facets Api Sources Facets Get"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/sources": {
+        "get": {
+          "tags": [
+            "sources"
+          ],
+          "summary": "Get Sources",
+          "description": "Page through sources, newest first, narrowed by metadata filters, date range, ids or text.",
+          "operationId": "get_sources_api_sources_get",
+          "parameters": [
+            {
+              "name": "limit",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "maximum": 100,
+                "exclusiveMinimum": 0,
+                "default": 20,
+                "title": "Limit"
+              }
+            },
+            {
+              "name": "offset",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "minimum": 0,
+                "default": 0,
+                "title": "Offset"
+              }
+            },
+            {
+              "name": "q",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Q"
+              }
+            },
+            {
+              "name": "filter",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Metadata filter key:value. Repeat a key to match any of its values; different keys are AND-ed. Use (none) as the value for sources without the key.",
+                "title": "Filter"
+              },
+              "description": "Metadata filter key:value. Repeat a key to match any of its values; different keys are AND-ed. Use (none) as the value for sources without the key."
+            },
+            {
+              "name": "metadata",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Older spelling of filter.",
+                "title": "Metadata"
+              },
+              "description": "Older spelling of filter."
+            },
+            {
+              "name": "date_from",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Only sources dated on or after YYYY-MM-DD.",
+                "title": "Date From"
+              },
+              "description": "Only sources dated on or after YYYY-MM-DD."
+            },
+            {
+              "name": "date_to",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Only sources dated on or before YYYY-MM-DD.",
+                "title": "Date To"
+              },
+              "description": "Only sources dated on or before YYYY-MM-DD."
+            },
+            {
+              "name": "source_id",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Restrict to these source UUIDs.",
+                "title": "Source Id"
+              },
+              "description": "Restrict to these source UUIDs."
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/SourceListResponse"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/sources/{source_id}": {
+        "get": {
+          "tags": [
+            "sources"
+          ],
+          "summary": "Get Source",
+          "operationId": "get_source_api_sources__source_id__get",
+          "parameters": [
+            {
+              "name": "source_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "title": "Source Id"
+              }
+            },
+            {
+              "name": "max_chars",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Cut the markdown to this many characters.",
+                "title": "Max Chars"
+              },
+              "description": "Cut the markdown to this many characters."
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/SourceDetail"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "delete": {
+          "tags": [
+            "sources"
+          ],
+          "summary": "Delete Source",
+          "description": "Soft- or hard-delete a source.",
+          "operationId": "delete_source_api_sources__source_id__delete",
+          "parameters": [
+            {
+              "name": "source_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "title": "Source Id"
+              }
+            },
+            {
+              "name": "hard",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "boolean",
+                "default": false,
+                "title": "Hard"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "title": "Response Delete Source Api Sources  Source Id  Delete"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/sources/{source_id}/insights": {
+        "get": {
+          "tags": [
+            "sources"
+          ],
+          "summary": "Get Source Insights",
+          "operationId": "get_source_insights_api_sources__source_id__insights_get",
+          "parameters": [
+            {
+              "name": "source_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "title": "Source Id"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/SourceInsightsResponse"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/sources/{source_id}/download": {
+        "get": {
+          "tags": [
+            "sources"
+          ],
+          "summary": "Download Source",
+          "operationId": "download_source_api_sources__source_id__download_get",
+          "parameters": [
+            {
+              "name": "source_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "title": "Source Id"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {}
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/chunks": {
+        "get": {
+          "tags": [
+            "chunks"
+          ],
+          "summary": "Get Chunks",
+          "description": "Page through the searchable chunks of the sources matching the filters (newest source first).",
+          "operationId": "get_chunks_api_chunks_get",
+          "parameters": [
+            {
+              "name": "limit",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "maximum": 100,
+                "exclusiveMinimum": 0,
+                "default": 20,
+                "title": "Limit"
+              }
+            },
+            {
+              "name": "offset",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "minimum": 0,
+                "default": 0,
+                "title": "Offset"
+              }
+            },
+            {
+              "name": "filter",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Metadata filter key:value. Repeat a key to match any of its values; different keys are AND-ed. Use (none) as the value for sources without the key.",
+                "title": "Filter"
+              },
+              "description": "Metadata filter key:value. Repeat a key to match any of its values; different keys are AND-ed. Use (none) as the value for sources without the key."
+            },
+            {
+              "name": "metadata",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Older spelling of filter.",
+                "title": "Metadata"
+              },
+              "description": "Older spelling of filter."
+            },
+            {
+              "name": "date_from",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Only sources dated on or after YYYY-MM-DD.",
+                "title": "Date From"
+              },
+              "description": "Only sources dated on or after YYYY-MM-DD."
+            },
+            {
+              "name": "date_to",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Only sources dated on or before YYYY-MM-DD.",
+                "title": "Date To"
+              },
+              "description": "Only sources dated on or before YYYY-MM-DD."
+            },
+            {
+              "name": "source_id",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Restrict to these source UUIDs.",
+                "title": "Source Id"
+              },
+              "description": "Restrict to these source UUIDs."
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ChunkListResponse"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/insights": {
+        "get": {
+          "tags": [
+            "insights"
+          ],
+          "summary": "Get Insights",
+          "description": "Page through the insights extracted from the sources matching the filters (newest insight first).",
+          "operationId": "get_insights_api_insights_get",
+          "parameters": [
+            {
+              "name": "limit",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "maximum": 100,
+                "exclusiveMinimum": 0,
+                "default": 20,
+                "title": "Limit"
+              }
+            },
+            {
+              "name": "offset",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "minimum": 0,
+                "default": 0,
+                "title": "Offset"
+              }
+            },
+            {
+              "name": "filter",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Metadata filter key:value. Repeat a key to match any of its values; different keys are AND-ed. Use (none) as the value for sources without the key.",
+                "title": "Filter"
+              },
+              "description": "Metadata filter key:value. Repeat a key to match any of its values; different keys are AND-ed. Use (none) as the value for sources without the key."
+            },
+            {
+              "name": "metadata",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Older spelling of filter.",
+                "title": "Metadata"
+              },
+              "description": "Older spelling of filter."
+            },
+            {
+              "name": "date_from",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Only sources dated on or after YYYY-MM-DD.",
+                "title": "Date From"
+              },
+              "description": "Only sources dated on or after YYYY-MM-DD."
+            },
+            {
+              "name": "date_to",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Only sources dated on or before YYYY-MM-DD.",
+                "title": "Date To"
+              },
+              "description": "Only sources dated on or before YYYY-MM-DD."
+            },
+            {
+              "name": "source_id",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Restrict to these source UUIDs.",
+                "title": "Source Id"
+              },
+              "description": "Restrict to these source UUIDs."
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/InsightListResponse"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/community": {
+        "post": {
+          "tags": [
+            "community"
+          ],
+          "summary": "Community Sync",
+          "operationId": "community_sync_api_community_post",
+          "parameters": [],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "title": "Response Community Sync Api Community Post"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/community/runs": {
+        "post": {
+          "tags": [
+            "community"
+          ],
+          "summary": "Start Run",
+          "operationId": "start_run_api_community_runs_post",
+          "parameters": [],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "title": "Response Start Run Api Community Runs Post"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "get": {
+          "tags": [
+            "community"
+          ],
+          "summary": "List Community Runs Api",
+          "operationId": "list_community_runs_api_api_community_runs_get",
+          "parameters": [
+            {
+              "name": "limit",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "maximum": 100,
+                "exclusiveMinimum": 0,
+                "default": 20,
+                "title": "Limit"
+              }
+            },
+            {
+              "name": "offset",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "minimum": 0,
+                "default": 0,
+                "title": "Offset"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "title": "Response List Community Runs Api Api Community Runs Get"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/community/runs/{run_id}": {
+        "get": {
+          "tags": [
+            "community"
+          ],
+          "summary": "Get Community Run",
+          "operationId": "get_community_run_api_community_runs__run_id__get",
+          "parameters": [
+            {
+              "name": "run_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "title": "Run Id"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "title": "Response Get Community Run Api Community Runs  Run Id  Get"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/community/runs/{run_id}/events": {
+        "get": {
+          "tags": [
+            "community"
+          ],
+          "summary": "Run Events",
+          "operationId": "run_events_api_community_runs__run_id__events_get",
+          "parameters": [
+            {
+              "name": "run_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "title": "Run Id"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {}
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/themes": {
+        "get": {
+          "tags": [
+            "themes"
+          ],
+          "summary": "List Theme Reports Api",
+          "operationId": "list_theme_reports_api_api_themes_get",
+          "parameters": [
+            {
+              "name": "limit",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "default": 20,
+                "title": "Limit"
+              }
+            },
+            {
+              "name": "offset",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "default": 0,
+                "title": "Offset"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "title": "Response List Theme Reports Api Api Themes Get"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "post": {
+          "tags": [
+            "themes"
+          ],
+          "summary": "Generate Theme",
+          "operationId": "generate_theme_api_themes_post",
+          "parameters": [],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThemeRequest"
+                }
+              }
+            },
+            "required": true
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "title": "Response Generate Theme Api Themes Post"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/themes/{report_id}": {
+        "get": {
+          "tags": [
+            "themes"
+          ],
+          "summary": "Get Theme Report",
+          "operationId": "get_theme_report_api_themes__report_id__get",
+          "parameters": [
+            {
+              "name": "report_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "title": "Report Id"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "title": "Response Get Theme Report Api Themes  Report Id  Get"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/themes/{report_id}/regenerate": {
+        "post": {
+          "tags": [
+            "themes"
+          ],
+          "summary": "Regenerate Theme",
+          "operationId": "regenerate_theme_api_themes__report_id__regenerate_post",
+          "parameters": [
+            {
+              "name": "report_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "title": "Report Id"
+              }
+            }
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegenerateThemeRequest"
+                }
+              }
+            },
+            "required": false
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "title": "Response Regenerate Theme Api Themes  Report Id  Regenerate Post"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/working-sets": {
+        "get": {
+          "tags": [
+            "working_sets"
+          ],
+          "summary": "List Working Sets",
+          "operationId": "list_working_sets_api_working_sets_get",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "title": "Response List Working Sets Api Working Sets Get"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "post": {
+          "tags": [
+            "working_sets"
+          ],
+          "summary": "Create Working Set",
+          "operationId": "create_working_set_api_working_sets_post",
+          "parameters": [],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkingSetCreate"
+                }
+              }
+            },
+            "required": true
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "title": "Response Create Working Set Api Working Sets Post"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/working-sets/{ws_id}": {
+        "get": {
+          "tags": [
+            "working_sets"
+          ],
+          "summary": "Get Working Set",
+          "operationId": "get_working_set_api_working_sets__ws_id__get",
+          "parameters": [
+            {
+              "name": "ws_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "title": "Ws Id"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "title": "Response Get Working Set Api Working Sets  Ws Id  Get"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "patch": {
+          "tags": [
+            "working_sets"
+          ],
+          "summary": "Update Working Set",
+          "operationId": "update_working_set_api_working_sets__ws_id__patch",
+          "parameters": [
+            {
+              "name": "ws_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "title": "Ws Id"
+              }
+            }
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkingSetUpdate"
+                }
+              }
+            },
+            "required": true
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "title": "Response Update Working Set Api Working Sets  Ws Id  Patch"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "delete": {
+          "tags": [
+            "working_sets"
+          ],
+          "summary": "Delete Working Set",
+          "operationId": "delete_working_set_api_working_sets__ws_id__delete",
+          "parameters": [
+            {
+              "name": "ws_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "title": "Ws Id"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "title": "Response Delete Working Set Api Working Sets  Ws Id  Delete"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/ingest": {
+        "post": {
+          "tags": [
+            "ingest"
+          ],
+          "summary": "Ingest Multipart",
+          "description": "Accept a multipart upload and submit an ingestion job.",
+          "operationId": "ingest_multipart_api_ingest_post",
+          "parameters": [],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "multipart/form-data": {
+                "schema": {
+                  "$ref": "#/components/schemas/Body_ingest_multipart_api_ingest_post"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/IngestResponse"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/ingest/text": {
+        "post": {
+          "tags": [
+            "ingest"
+          ],
+          "summary": "Ingest Text",
+          "description": "Accept inline text and submit an ingestion job as a markdown document.",
+          "operationId": "ingest_text_api_ingest_text_post",
+          "parameters": [],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestTextRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/IngestResponse"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/prepare/describe-image": {
+        "post": {
+          "tags": [
+            "prepare"
+          ],
+          "summary": "Describe Image Route",
+          "description": "Describe a transient base64 image. The image is not stored.",
+          "operationId": "describe_image_route_api_prepare_describe_image_post",
+          "parameters": [],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DescribeImageRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/DescribeImageResponse"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/jobs/stats": {
+        "get": {
+          "tags": [
+            "jobs"
+          ],
+          "summary": "Get Job Stats",
+          "operationId": "get_job_stats_api_jobs_stats_get",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/JobStatsResponse"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/jobs/stage-stats": {
+        "get": {
+          "tags": [
+            "jobs"
+          ],
+          "summary": "Get Job Stage Stats",
+          "description": "Per-stage duration_ms percentiles/job count over a time window (R8/R10).\n\nComputed from completed jobs' `stage_log`; stage entries without a\n`duration_ms` (legacy jobs predating this telemetry) are excluded from the\naggregation rather than crashing or being coerced to zero.",
+          "operationId": "get_job_stage_stats_api_jobs_stage_stats_get",
+          "parameters": [
+            {
+              "name": "days",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "default": 14,
+                "title": "Days"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/StageStatsResponse"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/jobs/stage-stats/baseline": {
+        "post": {
+          "tags": [
+            "jobs"
+          ],
+          "summary": "Post Stage Stats Baseline",
+          "description": "Snapshot the current window's per-stage median duration as the pinned\ndrift-guardrail baseline (R11).\n\nThis OVERWRITES any existing baseline for each stage seen in the window \u2014\nit is an explicit, operator-invoked snapshot (`rag jobs stats\n--set-baseline`), not a value the worker recomputes automatically. Stages\nwith no data in the window are left untouched.",
+          "operationId": "post_stage_stats_baseline_api_jobs_stage_stats_baseline_post",
+          "parameters": [
+            {
+              "name": "days",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "default": 14,
+                "title": "Days"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/StageBaselineResponse"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/jobs": {
+        "get": {
+          "tags": [
+            "jobs"
+          ],
+          "summary": "List Jobs",
+          "operationId": "list_jobs_api_jobs_get",
+          "parameters": [
+            {
+              "name": "status",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Status"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/JobListResponse"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/jobs/{job_id}": {
+        "get": {
+          "tags": [
+            "jobs"
+          ],
+          "summary": "Get Job",
+          "operationId": "get_job_api_jobs__job_id__get",
+          "parameters": [
+            {
+              "name": "job_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "title": "Job Id"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/JobStatus"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/jobs/{job_id}/retry": {
+        "post": {
+          "tags": [
+            "jobs"
+          ],
+          "summary": "Post Retry",
+          "operationId": "post_retry_api_jobs__job_id__retry_post",
+          "parameters": [
+            {
+              "name": "job_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "title": "Job Id"
+              }
+            }
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/RetryRequest"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Payload"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "title": "Response Post Retry Api Jobs  Job Id  Retry Post"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/jobs/{job_id}/cancel": {
+        "post": {
+          "tags": [
+            "jobs"
+          ],
+          "summary": "Post Cancel",
+          "operationId": "post_cancel_api_jobs__job_id__cancel_post",
+          "parameters": [
+            {
+              "name": "job_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "title": "Job Id"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "title": "Response Post Cancel Api Jobs  Job Id  Cancel Post"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/workers/launch": {
+        "post": {
+          "tags": [
+            "workers"
+          ],
+          "summary": "Launch Workers",
+          "operationId": "launch_workers_api_workers_launch_post",
+          "parameters": [
+            {
+              "name": "n",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "maximum": 32,
+                "exclusiveMinimum": 0,
+                "default": 1,
+                "title": "N"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/LaunchResponse"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/workers/stop-all": {
+        "post": {
+          "tags": [
+            "workers"
+          ],
+          "summary": "Stop All Workers",
+          "operationId": "stop_all_workers_api_workers_stop_all_post",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "title": "Response Stop All Workers Api Workers Stop All Post"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/workers/{worker_id}/stop": {
+        "post": {
+          "tags": [
+            "workers"
+          ],
+          "summary": "Stop Worker",
+          "operationId": "stop_worker_api_workers__worker_id__stop_post",
+          "parameters": [
+            {
+              "name": "worker_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "title": "Worker Id"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "title": "Response Stop Worker Api Workers  Worker Id  Stop Post"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/workers": {
+        "get": {
+          "tags": [
+            "workers"
+          ],
+          "summary": "List Workers",
+          "operationId": "list_workers_api_workers_get",
+          "parameters": [
+            {
+              "name": "all",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "boolean",
+                "default": false,
+                "title": "All"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/WorkerListResponse"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/workers/{worker_id}/log": {
+        "get": {
+          "tags": [
+            "workers"
+          ],
+          "summary": "Get Log",
+          "operationId": "get_log_api_workers__worker_id__log_get",
+          "parameters": [
+            {
+              "name": "worker_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "title": "Worker Id"
+              }
+            },
+            {
+              "name": "follow",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "boolean",
+                "default": false,
+                "title": "Follow"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {}
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "AnswerRequest": {
+          "properties": {
+            "query": {
+              "type": "string",
+              "title": "Query",
+              "description": "Search query text"
+            },
+            "source_ids": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Source Ids",
+              "description": "Optional source IDs to restrict retrieval scope"
+            },
+            "filters": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                ]
+              },
+              "type": "object",
+              "title": "Filters",
+              "description": "Source metadata filters. A value is a string (exact match) or a list of strings (any of them); different keys are AND-ed. Reserved keys date_from / date_to (YYYY-MM-DD, inclusive) bound the 'date' metadata; sources without a date never match when either is set."
+            },
+            "seed_count": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Seed Count",
+              "description": "Maximum number of seed chunks used for graph expansion"
+            },
+            "result_count": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Result Count",
+              "description": "Maximum number of final results to return"
+            },
+            "rrf_k": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rrf K",
+              "description": "Reciprocal Rank Fusion constant; higher values flatten differences between rank positions across the combined result lists"
+            },
+            "entity_confidence_threshold": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 1.0,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entity Confidence Threshold",
+              "description": "Minimum chunk-to-entity MENTIONS confidence (the entity-audit salience; 1.0 for unaudited mentions) for an entity to be used in graph expansion"
+            },
+            "first_hop_similarity_threshold": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 1.0,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "First Hop Similarity Threshold",
+              "description": "Maximum similarity distance for first-hop entity expansion"
+            },
+            "second_hop_similarity_threshold": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 1.0,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Second Hop Similarity Threshold",
+              "description": "Maximum similarity distance for second-hop entity expansion"
+            },
+            "trace": {
+              "type": "boolean",
+              "title": "Trace",
+              "description": "Whether to include detailed retrieval trace in the response",
+              "default": false
+            },
+            "model": {
+              "type": "string",
+              "title": "Model",
+              "description": "LLM model identifier used for answer generation"
+            }
+          },
+          "type": "object",
+          "required": [
+            "query",
+            "model"
+          ],
+          "title": "AnswerRequest"
+        },
+        "Body_ingest_multipart_api_ingest_post": {
+          "properties": {
+            "file": {
+              "type": "string",
+              "contentMediaType": "application/octet-stream",
+              "title": "File"
+            },
+            "name": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Name"
+            },
+            "metadata": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Metadata"
+            }
+          },
+          "type": "object",
+          "required": [
+            "file"
+          ],
+          "title": "Body_ingest_multipart_api_ingest_post"
+        },
+        "BulkMetadataUpdate": {
+          "properties": {
+            "source_ids": {
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "type": "array",
+              "maxItems": 500,
+              "minItems": 1,
+              "title": "Source Ids",
+              "description": "Explicit source selection (up to 500 sources)."
+            },
+            "metadata": {
+              "additionalProperties": true,
+              "type": "object",
+              "title": "Metadata",
+              "description": "Fields to add or replace on every selected source. Other fields remain unchanged."
+            },
+            "remove_keys": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Remove Keys",
+              "description": "Fields to remove from every selected source."
+            }
+          },
+          "type": "object",
+          "required": [
+            "source_ids"
+          ],
+          "title": "BulkMetadataUpdate"
+        },
+        "ChunkListItem": {
+          "properties": {
+            "chunk_id": {
+              "type": "string",
+              "title": "Chunk Id"
+            },
+            "source_id": {
+              "type": "string",
+              "title": "Source Id"
+            },
+            "chunk_index": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Chunk Index"
+            },
+            "parent_chunk_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Parent Chunk Id"
+            },
+            "token_count": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Token Count"
+            },
+            "content": {
+              "type": "string",
+              "title": "Content"
+            },
+            "source_metadata": {
+              "additionalProperties": true,
+              "type": "object",
+              "title": "Source Metadata"
+            }
+          },
+          "type": "object",
+          "required": [
+            "chunk_id",
+            "source_id",
+            "content",
+            "source_metadata"
+          ],
+          "title": "ChunkListItem"
+        },
+        "ChunkListResponse": {
+          "properties": {
+            "chunks": {
+              "items": {
+                "$ref": "#/components/schemas/ChunkListItem"
+              },
+              "type": "array",
+              "title": "Chunks"
+            },
+            "total": {
+              "type": "integer",
+              "title": "Total"
+            },
+            "limit": {
+              "type": "integer",
+              "title": "Limit"
+            },
+            "offset": {
+              "type": "integer",
+              "title": "Offset"
+            }
+          },
+          "type": "object",
+          "required": [
+            "chunks",
+            "total",
+            "limit",
+            "offset"
+          ],
+          "title": "ChunkListResponse"
+        },
+        "CommunityOptions": {
+          "properties": {
+            "semantic_threshold": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 1.0,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Semantic Threshold",
+              "description": "Cosine similarity threshold for connecting entities within a community"
+            },
+            "cutoff": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 1.0,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cutoff",
+              "description": "Minimum chunk relevance score for inclusion in a community"
+            },
+            "min_community_size": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Community Size",
+              "description": "Minimum number of entities required to form a community"
+            },
+            "top_k_chunks": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Top K Chunks",
+              "description": "Maximum number of chunks to surface per community"
+            },
+            "cross_source_top_k": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cross Source Top K",
+              "description": "Maximum cross-source ANN neighbors fetched per entity during community building"
+            },
+            "max_cross_source_queries": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Cross Source Queries",
+              "description": "Hard cap on total cross-source ANN queries during community building"
+            },
+            "source_cooc_weight": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Cooc Weight",
+              "description": "Extra weight added when entities co-occur in the same source during community detection"
+            },
+            "resolution": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "exclusiveMinimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Resolution",
+              "description": "Community granularity. 1.0 is balanced; below 1.0 yields fewer, larger communities; above 1.0 yields more, smaller ones"
+            }
+          },
+          "type": "object",
+          "title": "CommunityOptions"
+        },
+        "CommunityRequest": {
+          "properties": {
+            "scope_mode": {
+              "type": "string",
+              "pattern": "^(ids|search|retrieve|working_set)$",
+              "title": "Scope Mode",
+              "description": "How to scope the community: by explicit source IDs, search query, retrieval query, or a saved working set"
+            },
+            "source_ids": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Source Ids",
+              "description": "Source IDs when scope_mode is 'ids'"
+            },
+            "working_set_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Working Set Id",
+              "description": "Working set ID when scope_mode is 'working_set'"
+            },
+            "criteria": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Criteria",
+              "description": "Retrieval criteria when scope_mode is 'retrieve'"
+            },
+            "filters": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                ]
+              },
+              "type": "object",
+              "title": "Filters",
+              "description": "Source metadata filters. A value is a string (exact match) or a list of strings (any of them); different keys are AND-ed. Reserved keys date_from / date_to (YYYY-MM-DD, inclusive) bound the 'date' metadata; sources without a date never match when either is set."
+            },
+            "search_options": {
+              "$ref": "#/components/schemas/SearchOptions",
+              "description": "Search tuning parameters when scope_mode is 'search'"
+            },
+            "retrieve_options": {
+              "$ref": "#/components/schemas/RetrieveOptions",
+              "description": "Retrieval tuning parameters when scope_mode is 'retrieve'"
+            },
+            "community_options": {
+              "$ref": "#/components/schemas/CommunityOptions",
+              "description": "Community detection tuning parameters"
+            },
+            "summarize_model": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Summarize Model",
+              "description": "Optional LLM model to generate summaries for each detected community"
+            }
+          },
+          "type": "object",
+          "required": [
+            "scope_mode"
+          ],
+          "title": "CommunityRequest"
+        },
+        "DescribeImageRequest": {
+          "properties": {
+            "image_base64": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Image Base64",
+              "description": "Base64-encoded image data to describe"
+            },
+            "mime_type": {
+              "type": "string",
+              "title": "Mime Type",
+              "description": "MIME type of the image (e.g. image/png, image/jpeg)"
+            }
+          },
+          "type": "object",
+          "required": [
+            "image_base64",
+            "mime_type"
+          ],
+          "title": "DescribeImageRequest"
+        },
+        "DescribeImageResponse": {
+          "properties": {
+            "description": {
+              "type": "string",
+              "title": "Description"
+            }
+          },
+          "type": "object",
+          "required": [
+            "description"
+          ],
+          "title": "DescribeImageResponse"
+        },
+        "HTTPValidationError": {
+          "properties": {
+            "detail": {
+              "items": {
+                "$ref": "#/components/schemas/ValidationError"
+              },
+              "type": "array",
+              "title": "Detail"
+            }
+          },
+          "type": "object",
+          "title": "HTTPValidationError"
+        },
+        "IngestResponse": {
+          "properties": {
+            "source_id": {
+              "type": "string",
+              "title": "Source Id"
+            },
+            "job_id": {
+              "type": "string",
+              "title": "Job Id"
+            },
+            "status": {
+              "type": "string",
+              "title": "Status"
+            }
+          },
+          "type": "object",
+          "required": [
+            "source_id",
+            "job_id",
+            "status"
+          ],
+          "title": "IngestResponse"
+        },
+        "IngestTextRequest": {
+          "properties": {
+            "content": {
+              "type": "string",
+              "title": "Content"
+            },
+            "name": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Name"
+            },
+            "metadata": {
+              "anyOf": [
+                {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Metadata"
+            },
+            "original_md5": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Original Md5"
+            },
+            "file_name": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "File Name"
+            },
+            "file_type": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "File Type"
+            }
+          },
+          "type": "object",
+          "required": [
+            "content"
+          ],
+          "title": "IngestTextRequest"
+        },
+        "InsightListItem": {
+          "properties": {
+            "insight_id": {
+              "type": "string",
+              "title": "Insight Id"
+            },
+            "insight": {
+              "type": "string",
+              "title": "Insight"
+            },
+            "created_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Created At"
+            },
+            "topics": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Topics"
+            },
+            "sources": {
+              "items": {
+                "$ref": "#/components/schemas/InsightListSource"
+              },
+              "type": "array",
+              "title": "Sources"
+            }
+          },
+          "type": "object",
+          "required": [
+            "insight_id",
+            "insight",
+            "topics",
+            "sources"
+          ],
+          "title": "InsightListItem"
+        },
+        "InsightListResponse": {
+          "properties": {
+            "insights": {
+              "items": {
+                "$ref": "#/components/schemas/InsightListItem"
+              },
+              "type": "array",
+              "title": "Insights"
+            },
+            "total": {
+              "type": "integer",
+              "title": "Total"
+            },
+            "limit": {
+              "type": "integer",
+              "title": "Limit"
+            },
+            "offset": {
+              "type": "integer",
+              "title": "Offset"
+            }
+          },
+          "type": "object",
+          "required": [
+            "insights",
+            "total",
+            "limit",
+            "offset"
+          ],
+          "title": "InsightListResponse"
+        },
+        "InsightListSource": {
+          "properties": {
+            "source_id": {
+              "type": "string",
+              "title": "Source Id"
+            },
+            "chunk_id": {
+              "type": "string",
+              "title": "Chunk Id"
+            },
+            "chunk_index": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Chunk Index"
+            },
+            "source_metadata": {
+              "additionalProperties": true,
+              "type": "object",
+              "title": "Source Metadata"
+            }
+          },
+          "type": "object",
+          "required": [
+            "source_id",
+            "chunk_id",
+            "source_metadata"
+          ],
+          "title": "InsightListSource"
+        },
+        "InsightResult": {
+          "properties": {
+            "score": {
+              "type": "number",
+              "title": "Score"
+            },
+            "insight": {
+              "type": "string",
+              "title": "Insight"
+            },
+            "insight_id": {
+              "type": "string",
+              "title": "Insight Id"
+            },
+            "topics": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Topics"
+            },
+            "sources": {
+              "items": {
+                "$ref": "#/components/schemas/InsightSourceInfo"
+              },
+              "type": "array",
+              "title": "Sources"
+            }
+          },
+          "type": "object",
+          "required": [
+            "score",
+            "insight",
+            "insight_id",
+            "topics",
+            "sources"
+          ],
+          "title": "InsightResult"
+        },
+        "InsightSourceInfo": {
+          "properties": {
+            "source_id": {
+              "type": "string",
+              "title": "Source Id"
+            },
+            "source_path": {
+              "type": "string",
+              "title": "Source Path"
+            },
+            "source_metadata": {
+              "additionalProperties": true,
+              "type": "object",
+              "title": "Source Metadata"
+            }
+          },
+          "type": "object",
+          "required": [
+            "source_id",
+            "source_path",
+            "source_metadata"
+          ],
+          "title": "InsightSourceInfo"
+        },
+        "JobListResponse": {
+          "properties": {
+            "jobs": {
+              "items": {
+                "$ref": "#/components/schemas/JobSummary"
+              },
+              "type": "array",
+              "title": "Jobs"
+            }
+          },
+          "type": "object",
+          "required": [
+            "jobs"
+          ],
+          "title": "JobListResponse"
+        },
+        "JobStatsItem": {
+          "properties": {
+            "status": {
+              "type": "string",
+              "title": "Status"
+            },
+            "count": {
+              "type": "integer",
+              "title": "Count"
+            }
+          },
+          "type": "object",
+          "required": [
+            "status",
+            "count"
+          ],
+          "title": "JobStatsItem"
+        },
+        "JobStatsResponse": {
+          "properties": {
+            "stats": {
+              "items": {
+                "$ref": "#/components/schemas/JobStatsItem"
+              },
+              "type": "array",
+              "title": "Stats"
+            }
+          },
+          "type": "object",
+          "required": [
+            "stats"
+          ],
+          "title": "JobStatsResponse"
+        },
+        "JobStatus": {
+          "properties": {
+            "id": {
+              "type": "string",
+              "title": "Id"
+            },
+            "source_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Id"
+            },
+            "status": {
+              "type": "string",
+              "title": "Status"
+            },
+            "current_stage": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Current Stage"
+            },
+            "stage_log": {
+              "additionalProperties": true,
+              "type": "object",
+              "title": "Stage Log"
+            },
+            "created_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Created At"
+            },
+            "updated_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Updated At"
+            },
+            "error_detail": {
+              "anyOf": [
+                {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error Detail"
+            }
+          },
+          "type": "object",
+          "required": [
+            "id",
+            "source_id",
+            "status",
+            "current_stage",
+            "stage_log",
+            "created_at",
+            "updated_at"
+          ],
+          "title": "JobStatus"
+        },
+        "JobSummary": {
+          "properties": {
+            "id": {
+              "type": "string",
+              "title": "Id"
+            },
+            "source_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Id"
+            },
+            "status": {
+              "type": "string",
+              "title": "Status"
+            },
+            "current_stage": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Current Stage"
+            },
+            "stage_log": {
+              "additionalProperties": true,
+              "type": "object",
+              "title": "Stage Log"
+            },
+            "created_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Created At"
+            },
+            "updated_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Updated At"
+            }
+          },
+          "type": "object",
+          "required": [
+            "id",
+            "source_id",
+            "status",
+            "current_stage",
+            "stage_log",
+            "created_at",
+            "updated_at"
+          ],
+          "title": "JobSummary"
+        },
+        "LaunchResponse": {
+          "properties": {
+            "ids": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Ids"
+            }
+          },
+          "type": "object",
+          "required": [
+            "ids"
+          ],
+          "title": "LaunchResponse"
+        },
+        "LoginRequest": {
+          "properties": {
+            "username": {
+              "type": "string",
+              "title": "Username"
+            },
+            "password": {
+              "type": "string",
+              "title": "Password"
+            }
+          },
+          "type": "object",
+          "required": [
+            "username",
+            "password"
+          ],
+          "title": "LoginRequest"
+        },
+        "LoginResponse": {
+          "properties": {
+            "username": {
+              "type": "string",
+              "title": "Username"
+            }
+          },
+          "type": "object",
+          "required": [
+            "username"
+          ],
+          "title": "LoginResponse"
+        },
+        "MeResponse": {
+          "properties": {
+            "username": {
+              "type": "string",
+              "title": "Username"
+            },
+            "kind": {
+              "type": "string",
+              "title": "Kind"
+            },
+            "scopes": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Scopes"
+            }
+          },
+          "type": "object",
+          "required": [
+            "username",
+            "kind",
+            "scopes"
+          ],
+          "title": "MeResponse"
+        },
+        "RetrieveOptions": {
+          "properties": {
+            "seed_count": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Seed Count",
+              "description": "Maximum number of seed chunks used for graph expansion"
+            },
+            "result_count": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Result Count",
+              "description": "Maximum number of final results to return"
+            },
+            "rrf_k": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rrf K",
+              "description": "Reciprocal Rank Fusion constant; higher values flatten differences between rank positions across the combined result lists"
+            },
+            "entity_confidence_threshold": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 1.0,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entity Confidence Threshold",
+              "description": "Minimum chunk-to-entity MENTIONS confidence (the entity-audit salience; 1.0 for unaudited mentions) for an entity to be used in graph expansion"
+            },
+            "first_hop_similarity_threshold": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 1.0,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "First Hop Similarity Threshold",
+              "description": "Maximum similarity distance for first-hop entity expansion"
+            },
+            "second_hop_similarity_threshold": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 1.0,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Second Hop Similarity Threshold",
+              "description": "Maximum similarity distance for second-hop entity expansion"
+            },
+            "trace": {
+              "type": "boolean",
+              "title": "Trace",
+              "description": "Whether to include detailed retrieval trace in the response",
+              "default": false
+            }
+          },
+          "type": "object",
+          "title": "RetrieveOptions"
+        },
+        "RetrieveRequest": {
+          "properties": {
+            "query": {
+              "type": "string",
+              "title": "Query",
+              "description": "Search query text"
+            },
+            "source_ids": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Source Ids",
+              "description": "Optional source IDs to restrict retrieval scope"
+            },
+            "filters": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                ]
+              },
+              "type": "object",
+              "title": "Filters",
+              "description": "Source metadata filters. A value is a string (exact match) or a list of strings (any of them); different keys are AND-ed. Reserved keys date_from / date_to (YYYY-MM-DD, inclusive) bound the 'date' metadata; sources without a date never match when either is set."
+            },
+            "seed_count": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Seed Count",
+              "description": "Maximum number of seed chunks used for graph expansion"
+            },
+            "result_count": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Result Count",
+              "description": "Maximum number of final results to return"
+            },
+            "rrf_k": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rrf K",
+              "description": "Reciprocal Rank Fusion constant; higher values flatten differences between rank positions across the combined result lists"
+            },
+            "entity_confidence_threshold": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 1.0,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entity Confidence Threshold",
+              "description": "Minimum chunk-to-entity MENTIONS confidence (the entity-audit salience; 1.0 for unaudited mentions) for an entity to be used in graph expansion"
+            },
+            "first_hop_similarity_threshold": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 1.0,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "First Hop Similarity Threshold",
+              "description": "Maximum similarity distance for first-hop entity expansion"
+            },
+            "second_hop_similarity_threshold": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 1.0,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Second Hop Similarity Threshold",
+              "description": "Maximum similarity distance for second-hop entity expansion"
+            },
+            "trace": {
+              "type": "boolean",
+              "title": "Trace",
+              "description": "Whether to include detailed retrieval trace in the response",
+              "default": false
+            }
+          },
+          "type": "object",
+          "required": [
+            "query"
+          ],
+          "title": "RetrieveRequest"
+        },
+        "RetryRequest": {
+          "properties": {
+            "from_stage": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Stage"
+            }
+          },
+          "type": "object",
+          "title": "RetryRequest"
+        },
+        "SearchOptions": {
+          "properties": {
+            "limit": {
+              "type": "integer",
+              "exclusiveMinimum": 0.0,
+              "title": "Limit",
+              "description": "Maximum number of results per type (chunks and insights)",
+              "default": 10
+            },
+            "min_score": {
+              "type": "number",
+              "minimum": 0.0,
+              "title": "Min Score",
+              "description": "Minimum similarity score threshold for results",
+              "default": 0.0
+            }
+          },
+          "type": "object",
+          "title": "SearchOptions"
+        },
+        "SearchRequest": {
+          "properties": {
+            "query": {
+              "type": "string",
+              "title": "Query",
+              "description": "Search query text"
+            },
+            "limit": {
+              "type": "integer",
+              "exclusiveMinimum": 0.0,
+              "title": "Limit",
+              "description": "Maximum number of results per type (chunks and insights)",
+              "default": 10
+            },
+            "min_score": {
+              "type": "number",
+              "minimum": 0.0,
+              "title": "Min Score",
+              "description": "Minimum similarity score threshold for results",
+              "default": 0.7
+            },
+            "source_ids": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Source Ids",
+              "description": "Optional source IDs to restrict the search scope"
+            },
+            "filters": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                ]
+              },
+              "type": "object",
+              "title": "Filters",
+              "description": "Source metadata filters. A value is a string (exact match) or a list of strings (any of them); different keys are AND-ed. Reserved keys date_from / date_to (YYYY-MM-DD, inclusive) bound the 'date' metadata; sources without a date never match when either is set."
+            }
+          },
+          "type": "object",
+          "required": [
+            "query"
+          ],
+          "title": "SearchRequest"
+        },
+        "SearchResponse": {
+          "properties": {
+            "results": {
+              "$ref": "#/components/schemas/SearchResults"
+            }
+          },
+          "type": "object",
+          "required": [
+            "results"
+          ],
+          "title": "SearchResponse"
+        },
+        "SearchResult": {
+          "properties": {
+            "score": {
+              "type": "number",
+              "title": "Score"
+            },
+            "chunk": {
+              "type": "string",
+              "title": "Chunk"
+            },
+            "chunk_id": {
+              "type": "string",
+              "title": "Chunk Id"
+            },
+            "source_id": {
+              "type": "string",
+              "title": "Source Id"
+            },
+            "source_path": {
+              "type": "string",
+              "title": "Source Path"
+            },
+            "source_metadata": {
+              "additionalProperties": true,
+              "type": "object",
+              "title": "Source Metadata"
+            }
+          },
+          "type": "object",
+          "required": [
+            "score",
+            "chunk",
+            "chunk_id",
+            "source_id",
+            "source_path",
+            "source_metadata"
+          ],
+          "title": "SearchResult"
+        },
+        "SearchResults": {
+          "properties": {
+            "chunks": {
+              "items": {
+                "$ref": "#/components/schemas/SearchResult"
+              },
+              "type": "array",
+              "title": "Chunks"
+            },
+            "insights": {
+              "items": {
+                "$ref": "#/components/schemas/InsightResult"
+              },
+              "type": "array",
+              "title": "Insights"
+            }
+          },
+          "type": "object",
+          "required": [
+            "chunks",
+            "insights"
+          ],
+          "title": "SearchResults"
+        },
+        "SourceDetail": {
+          "properties": {
+            "source_id": {
+              "type": "string",
+              "title": "Source Id"
+            },
+            "name": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Name"
+            },
+            "file_name": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "File Name"
+            },
+            "file_type": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "File Type"
+            },
+            "storage_path": {
+              "type": "string",
+              "title": "Storage Path"
+            },
+            "metadata": {
+              "additionalProperties": true,
+              "type": "object",
+              "title": "Metadata"
+            },
+            "markdown_content": {
+              "type": "string",
+              "title": "Markdown Content"
+            },
+            "markdown_chars": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Markdown Chars"
+            },
+            "truncated": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Truncated"
+            }
+          },
+          "type": "object",
+          "required": [
+            "source_id",
+            "storage_path",
+            "metadata",
+            "markdown_content"
+          ],
+          "title": "SourceDetail"
+        },
+        "SourceInsight": {
+          "properties": {
+            "insight_id": {
+              "type": "string",
+              "title": "Insight Id"
+            },
+            "insight": {
+              "type": "string",
+              "title": "Insight"
+            },
+            "topics": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Topics"
+            },
+            "chunk_id": {
+              "type": "string",
+              "title": "Chunk Id"
+            },
+            "chunk_index": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Chunk Index"
+            },
+            "chunk_preview": {
+              "type": "string",
+              "title": "Chunk Preview"
+            }
+          },
+          "type": "object",
+          "required": [
+            "insight_id",
+            "insight",
+            "topics",
+            "chunk_id",
+            "chunk_preview"
+          ],
+          "title": "SourceInsight"
+        },
+        "SourceInsightsResponse": {
+          "properties": {
+            "insights": {
+              "items": {
+                "$ref": "#/components/schemas/SourceInsight"
+              },
+              "type": "array",
+              "title": "Insights"
+            }
+          },
+          "type": "object",
+          "required": [
+            "insights"
+          ],
+          "title": "SourceInsightsResponse"
+        },
+        "SourceListResponse": {
+          "properties": {
+            "sources": {
+              "items": {
+                "$ref": "#/components/schemas/SourceSummary"
+              },
+              "type": "array",
+              "title": "Sources"
+            },
+            "total": {
+              "type": "integer",
+              "title": "Total"
+            },
+            "limit": {
+              "type": "integer",
+              "title": "Limit"
+            },
+            "offset": {
+              "type": "integer",
+              "title": "Offset"
+            }
+          },
+          "type": "object",
+          "required": [
+            "sources",
+            "total",
+            "limit",
+            "offset"
+          ],
+          "title": "SourceListResponse"
+        },
+        "SourceMetadataUpdate": {
+          "properties": {
+            "metadata": {
+              "additionalProperties": true,
+              "type": "object",
+              "title": "Metadata",
+              "description": "Complete replacement metadata. Include every key to retain; omit a key to remove it."
+            },
+            "expected_metadata": {
+              "anyOf": [
+                {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Metadata",
+              "description": "Previously loaded metadata. When supplied, reject a concurrent edit with HTTP 409."
+            },
+            "name": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500,
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Name",
+              "description": "New stored source name. Omit to leave the name unchanged. The display title is metadata.title."
+            },
+            "expected_name": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Name",
+              "description": "Previously loaded source name, including null. When supplied, reject a concurrent rename with HTTP 409."
+            }
+          },
+          "type": "object",
+          "required": [
+            "metadata"
+          ],
+          "title": "SourceMetadataUpdate"
+        },
+        "SourceSummary": {
+          "properties": {
+            "source_id": {
+              "type": "string",
+              "title": "Source Id"
+            },
+            "name": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Name"
+            },
+            "file_name": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "File Name"
+            },
+            "file_type": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "File Type"
+            },
+            "metadata": {
+              "additionalProperties": true,
+              "type": "object",
+              "title": "Metadata"
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Created At"
+            },
+            "insight_count": {
+              "type": "integer",
+              "title": "Insight Count",
+              "default": 0
+            }
+          },
+          "type": "object",
+          "required": [
+            "source_id",
+            "metadata",
+            "created_at"
+          ],
+          "title": "SourceSummary"
+        },
+        "StageBaselineItem": {
+          "properties": {
+            "stage": {
+              "type": "string",
+              "title": "Stage"
+            },
+            "baseline_ms": {
+              "type": "integer",
+              "title": "Baseline Ms"
+            },
+            "set_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Set At"
+            }
+          },
+          "type": "object",
+          "required": [
+            "stage",
+            "baseline_ms"
+          ],
+          "title": "StageBaselineItem"
+        },
+        "StageBaselineResponse": {
+          "properties": {
+            "days": {
+              "type": "integer",
+              "title": "Days"
+            },
+            "baselines": {
+              "items": {
+                "$ref": "#/components/schemas/StageBaselineItem"
+              },
+              "type": "array",
+              "title": "Baselines"
+            }
+          },
+          "type": "object",
+          "required": [
+            "days",
+            "baselines"
+          ],
+          "title": "StageBaselineResponse"
+        },
+        "StageStatItem": {
+          "properties": {
+            "stage": {
+              "type": "string",
+              "title": "Stage"
+            },
+            "job_count": {
+              "type": "integer",
+              "title": "Job Count"
+            },
+            "p50_ms": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "P50 Ms"
+            },
+            "p90_ms": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "P90 Ms"
+            },
+            "max_ms": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Ms"
+            }
+          },
+          "type": "object",
+          "required": [
+            "stage",
+            "job_count"
+          ],
+          "title": "StageStatItem"
+        },
+        "StageStatsResponse": {
+          "properties": {
+            "days": {
+              "type": "integer",
+              "title": "Days"
+            },
+            "stats": {
+              "items": {
+                "$ref": "#/components/schemas/StageStatItem"
+              },
+              "type": "array",
+              "title": "Stats"
+            }
+          },
+          "type": "object",
+          "required": [
+            "days",
+            "stats"
+          ],
+          "title": "StageStatsResponse"
+        },
+        "ValidationError": {
+          "properties": {
+            "loc": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "type": "array",
+              "title": "Location"
+            },
+            "msg": {
+              "type": "string",
+              "title": "Message"
+            },
+            "type": {
+              "type": "string",
+              "title": "Error Type"
+            },
+            "input": {
+              "title": "Input"
+            },
+            "ctx": {
+              "type": "object",
+              "title": "Context"
+            }
+          },
+          "type": "object",
+          "required": [
+            "loc",
+            "msg",
+            "type"
+          ],
+          "title": "ValidationError"
+        },
+        "WorkerInfoModel": {
+          "properties": {
+            "id": {
+              "type": "string",
+              "title": "Id"
+            },
+            "pid": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pid"
+            },
+            "status": {
+              "type": "string",
+              "title": "Status"
+            },
+            "started_at": {
+              "type": "number",
+              "title": "Started At"
+            },
+            "stopped_at": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Stopped At"
+            },
+            "exit_code": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Exit Code"
+            },
+            "log_path": {
+              "type": "string",
+              "title": "Log Path"
+            },
+            "host": {
+              "type": "string",
+              "title": "Host"
+            }
+          },
+          "type": "object",
+          "required": [
+            "id",
+            "pid",
+            "status",
+            "started_at",
+            "stopped_at",
+            "exit_code",
+            "log_path",
+            "host"
+          ],
+          "title": "WorkerInfoModel"
+        },
+        "WorkerListResponse": {
+          "properties": {
+            "workers": {
+              "items": {
+                "$ref": "#/components/schemas/WorkerInfoModel"
+              },
+              "type": "array",
+              "title": "Workers"
+            }
+          },
+          "type": "object",
+          "required": [
+            "workers"
+          ],
+          "title": "WorkerListResponse"
+        },
+        "ThemeRequest": {
+          "type": "object",
+          "properties": {
+            "run_id": {
+              "type": "string",
+              "description": "Completed community run to generate a theme report from."
+            },
+            "model": {
+              "type": "string",
+              "description": "Model used to generate the report. Omit to use the server default."
+            }
+          },
+          "required": [
+            "run_id"
+          ]
+        },
+        "RegenerateThemeRequest": {
+          "type": "object",
+          "properties": {
+            "model": {
+              "type": "string",
+              "description": "Model used to generate the report. Omit to use the server default."
+            }
+          },
+          "required": []
+        },
+        "WorkingSetCreate": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "Unique working set name."
+            },
+            "source_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": [],
+              "description": "Source identifiers to include in this working set."
+            }
+          },
+          "required": [
+            "name"
+          ]
+        },
+        "WorkingSetUpdate": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "Unique working set name."
+            },
+            "source_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": [],
+              "description": "Source identifiers to include in this working set."
+            }
+          },
+          "required": []
+        },
+        "SavedAnswerCreate": {
+          "type": "object",
+          "properties": {
+            "question": {
+              "type": "string",
+              "description": "Question answered by this saved answer."
+            },
+            "answer": {
+              "type": "string",
+              "description": "Answer text to save."
+            },
+            "model": {
+              "type": "string",
+              "description": "Model that produced this answer.",
+              "default": ""
+            },
+            "params": {
+              "type": "object",
+              "default": {},
+              "description": "Retrieval parameters to retain with the answer."
+            },
+            "evidence": {
+              "type": "array",
+              "default": [],
+              "description": "Evidence passages retained as a snapshot.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "source_id": {
+                    "type": "string",
+                    "description": "Source identifier."
+                  },
+                  "source_name": {
+                    "type": "string",
+                    "description": "Source display name."
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "Evidence passage text."
+                  }
+                },
+                "required": []
+              }
+            }
+          },
+          "required": [
+            "question",
+            "answer"
+          ]
+        }
+      }
+    }
+  },
+  "defaults": {
+    "SearchRequest": {
+      "limit": 10,
+      "min_score": 0.7,
+      "source_ids": [],
+      "filters": {}
+    },
+    "RetrieveRequest": {
+      "seed_count": 10,
+      "result_count": 7,
+      "rrf_k": 60,
+      "entity_confidence_threshold": 0.2,
+      "first_hop_similarity_threshold": 0.5,
+      "second_hop_similarity_threshold": 0.5,
+      "source_ids": [],
+      "filters": {},
+      "trace": false
+    },
+    "RetrieveOptions": {
+      "seed_count": 10,
+      "result_count": 7,
+      "rrf_k": 60,
+      "entity_confidence_threshold": 0.2,
+      "first_hop_similarity_threshold": 0.5,
+      "second_hop_similarity_threshold": 0.5,
+      "trace": false
+    },
+    "AnswerRequest": {
+      "seed_count": 10,
+      "result_count": 7,
+      "rrf_k": 60,
+      "entity_confidence_threshold": 0.2,
+      "first_hop_similarity_threshold": 0.5,
+      "second_hop_similarity_threshold": 0.5,
+      "source_ids": [],
+      "filters": {},
+      "trace": false,
+      "model": "gpt-6-luna"
+    },
+    "CommunityRequest": {
+      "scope_mode": "ids",
+      "source_ids": [],
+      "working_set_id": null,
+      "criteria": [],
+      "filters": {},
+      "search_options": {
+        "limit": 10,
+        "min_score": 0.0
+      },
+      "retrieve_options": {
+        "seed_count": 10,
+        "result_count": 7,
+        "rrf_k": 60,
+        "entity_confidence_threshold": 0.2,
+        "first_hop_similarity_threshold": 0.5,
+        "second_hop_similarity_threshold": 0.5,
+        "trace": false
+      },
+      "community_options": {
+        "semantic_threshold": 0.85,
+        "cutoff": 0.5,
+        "min_community_size": 3,
+        "top_k_chunks": 5,
+        "cross_source_top_k": 10,
+        "max_cross_source_queries": 5000,
+        "source_cooc_weight": 0.1,
+        "resolution": 1.0
+      },
+      "summarize_model": null
+    },
+    "CommunityOptions": {
+      "semantic_threshold": 0.85,
+      "cutoff": 0.5,
+      "min_community_size": 3,
+      "top_k_chunks": 5,
+      "cross_source_top_k": 10,
+      "max_cross_source_queries": 5000,
+      "source_cooc_weight": 0.1,
+      "resolution": 1.0
+    },
+    "ThemeRequest": {
+      "model": "deepseek-v4-pro"
+    },
+    "RegenerateThemeRequest": {
+      "model": "deepseek-v4-pro"
+    }
+  },
+  "models": [
+    {
+      "id": "gpt-6-luna",
+      "label": "GPT 6 Luna",
+      "default": true
+    },
+    {
+      "id": "deepseek-v4-pro",
+      "label": "DeepSeek V4 Pro",
+      "default": false
+    },
+    {
+      "id": "deepseek-v4-flash",
+      "label": "DeepSeek V4 Flash",
+      "default": false
+    },
+    {
+      "id": "glm-5",
+      "label": "GLM-5",
+      "default": false
+    },
+    {
+      "id": "glm-5.1",
+      "label": "GLM-5.1",
+      "default": false
+    },
+    {
+      "id": "kimi-k2.5",
+      "label": "Kimi K2.5",
+      "default": false
+    },
+    {
+      "id": "kimi-k2.6",
+      "label": "Kimi K2.6",
+      "default": false
+    },
+    {
+      "id": "mimo-v2-pro",
+      "label": "MiMo-V2-Pro",
+      "default": false
+    },
+    {
+      "id": "mimo-v2-omni",
+      "label": "MiMo-V2-Omni",
+      "default": false
+    },
+    {
+      "id": "mimo-v2.5-pro",
+      "label": "MiMo-V2.5-Pro",
+      "default": false
+    },
+    {
+      "id": "mimo-v2.5",
+      "label": "MiMo-V2.5",
+      "default": false
+    },
+    {
+      "id": "minimax-m2.5",
+      "label": "MiniMax M2.5",
+      "default": false
+    },
+    {
+      "id": "minimax-m2.7",
+      "label": "MiniMax M2.7",
+      "default": false
+    },
+    {
+      "id": "qwen3.5-plus",
+      "label": "Qwen3.5 Plus",
+      "default": false
+    },
+    {
+      "id": "qwen3.6-plus",
+      "label": "Qwen3.6 Plus",
+      "default": false
+    }
+  ]
+}

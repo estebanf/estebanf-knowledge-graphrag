@@ -1,72 +1,100 @@
 import { useState } from "react";
-
 import AddToWorkingSetControl from "./AddToWorkingSetControl";
+import Markdown from "./Markdown";
+import Icon from "./Icon";
 import type { SearchResult } from "../lib/api";
 
-type ResultCardProps = {
+type Props = {
   result: SearchResult;
   compact?: boolean;
-  onView: (sourceId: string) => void;
-  onCopyChunk: (chunk: string) => Promise<void>;
+  onView: (id: string) => void;
+  onCopyChunk: (text: string) => Promise<void>;
 };
-
-function badgeLabel(result: SearchResult): string {
-  return result.source_metadata.kind || "source";
-}
-
-function sourceLabel(result: SearchResult): string {
-  return result.source_metadata.source || result.source_metadata.author || "Unknown source";
-}
-
-export default function ResultCard({ result, compact = false, onView, onCopyChunk }: ResultCardProps) {
-  const title = result.source_metadata.title;
-  const [copied, setCopied] = useState(false);
-
-  async function handleCopyChunk() {
-    await onCopyChunk(result.chunk);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1200);
+export default function ResultCard({
+  result,
+  compact = false,
+  onView,
+  onCopyChunk,
+}: Props) {
+  const [feedback, setFeedback] = useState("");
+  const [expanded, setExpanded] = useState(false);
+  async function copy() {
+    try {
+      await onCopyChunk(result.chunk);
+      setFeedback("Chunk copied");
+    } catch (e) {
+      setFeedback(e instanceof Error ? e.message : "Unable to copy");
+    }
   }
-
   return (
     <article className={`result-card${compact ? " result-card--compact" : ""}`}>
       <div className="result-card__header">
         <div>
           <div className="result-card__meta">
-            <span className="badge">{badgeLabel(result)}</span>
-            <span>{sourceLabel(result)}</span>
+            <Icon name="source" />
+            <span>
+              {String(result.source_metadata.kind || "Source passage")}
+            </span>
+            <span>
+              {String(
+                result.source_metadata.source ||
+                  result.source_metadata.author ||
+                  "",
+              )}
+            </span>
           </div>
-          {title ? <h4 className="result-card__title">{title}</h4> : null}
+          {result.source_metadata.title ? (
+            <h4 className="result-card__title">
+              {String(result.source_metadata.title)}
+            </h4>
+          ) : null}
           <div className="result-card__chunk-row">
-            <p className="result-card__text">{result.chunk}</p>
-            <div className="feedback-anchor">
-              <button
-                aria-label="Copy chunk"
-                className="icon-button"
-                type="button"
-                onClick={handleCopyChunk}
-              >
-                ⧉
-              </button>
-              {copied ? (
-                <span className="copy-popper" role="status">
-                  Chunk copied
-                </span>
-              ) : null}
+            <div
+              className={`result-card__text${!expanded && result.chunk.length > 1000 ? " result-card__excerpt" : ""}`}
+            >
+              <Markdown>{result.chunk}</Markdown>
             </div>
+            <button
+              aria-label="Copy chunk"
+              className="icon-button"
+              onClick={() => void copy()}
+            >
+              <Icon name={feedback === "Chunk copied" ? "check" : "copy"} />
+            </button>
           </div>
         </div>
-        <span className="score-chip">Score: {result.score.toFixed(3)}</span>
+        <span className="score-chip">Score {result.score.toFixed(3)}</span>
       </div>
-      <div className="result-card__actions">
-        <AddToWorkingSetControl sourceId={result.source_id} />
-        <button className="ghost-button" type="button" onClick={() => onView(result.source_id)}>
-          View
+      {result.chunk.length > 1000 ? (
+        <button
+          className="ghost-button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? "Collapse passage" : "Read full passage"}
         </button>
-        <a className="ghost-button ghost-button--muted" href={`/api/sources/${result.source_id}/download`}>
+      ) : null}
+      <div className="result-card__actions">
+        <button
+          className="ghost-button"
+          onClick={() => onView(result.source_id)}
+        >
+          View source
+        </button>
+        <AddToWorkingSetControl sourceId={result.source_id} />
+        <a
+          className="ghost-button"
+          href={`/api/sources/${result.source_id}/download`}
+        >
+          <Icon name="download" />
           Download
         </a>
       </div>
+      {feedback ? (
+        <p className="feedback-message" role="status">
+          {feedback}
+        </p>
+      ) : null}
     </article>
   );
 }

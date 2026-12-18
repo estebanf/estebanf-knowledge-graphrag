@@ -1,13 +1,4 @@
-import { useEffect, useRef, useState } from "react";
-import ReactMarkdown from "react-markdown";
-
-import type {
-  EvidenceItem,
-  SavedAnswer,
-  ThemeReportCommunity,
-  ThemeReportDetail,
-  ThemeReportSummary,
-} from "../lib/api";
+import { useEffect, useState } from "react";
 import {
   deleteAnswer,
   getAnswer,
@@ -15,469 +6,469 @@ import {
   listAnswers,
   listThemes,
   regenerateTheme,
+  type SavedAnswer,
+  type ThemeReportDetail,
+  type ThemeReportSummary,
 } from "../lib/api";
+import { useInterface } from "../components/InterfaceContext";
+import Markdown from "../components/Markdown";
+import FieldHelp from "../components/FieldHelp";
+import ConfirmDialog from "../components/ConfirmDialog";
+import Icon from "../components/Icon";
+import ListingOptions from "../components/ListingOptions";
 
-type LibraryViewProps = {
-  onView: (sourceId: string) => void;
-  initialThemeId?: string;
-};
-
-type Tab = "themes" | "answers";
-
-function confidenceStars(confidence: number): string {
-  const n = Math.max(0, Math.min(5, Math.round(confidence)));
-  return "★".repeat(n) + "☆".repeat(5 - n);
-}
-
-function statusBadgeClass(status: string): string {
-  return `badge run-status-badge run-status-badge--${status}`;
-}
-
-function renderCommunityCard(c: ThemeReportCommunity, key: string) {
-  return (
-    <div className="community-card" key={key}>
-      <div className="community-card__header">
-        <span className="badge">{c.label}</span>
-        {c.community_type ? <span className="badge">{c.community_type}</span> : null}
-        {c.cross_source ? <span className="badge">Cross-source</span> : null}
-      </div>
-      <div className="community-card__confidence">{confidenceStars(c.confidence)}</div>
-      {c.summary ? <p className="community-card__summary">{c.summary}</p> : null}
-      {c.key_entities?.length ? (
-        <div className="community-card__entities">
-          <strong>Key entities:</strong> {c.key_entities.join(", ")}
-        </div>
-      ) : null}
-      {c.key_sources?.length ? (
-        <div className="community-card__sources">
-          <strong>Key sources:</strong> {c.key_sources.join(", ")}
-        </div>
-      ) : null}
-      {c.evidence_chunks?.length ? (
-        <details className="community-card__evidence">
-          <summary>Evidence ({c.evidence_chunks.length} chunk{c.evidence_chunks.length === 1 ? "" : "s"})</summary>
-          <div className="community-card__evidence-list">
-            {c.evidence_chunks.map((chunk, ei) => (
-              <div className="community-card__evidence-chunk" key={`${key}-evidence-${ei}`}>
-                <div className="community-card__evidence-source">{chunk.source}</div>
-                <p>{chunk.content}</p>
-              </div>
-            ))}
-          </div>
-        </details>
-      ) : null}
-      <button
-        className="ghost-button"
-        type="button"
-        style={{ marginTop: "0.5rem" }}
-        onClick={() => navigator.clipboard.writeText(JSON.stringify(c, null, 2))}
-      >
-        Copy JSON
-      </button>
-    </div>
-  );
-}
-
-export default function LibraryView({ onView, initialThemeId }: LibraryViewProps) {
-  const [tab, setTab] = useState<Tab>("themes");
-
+type Props = { onView: (id: string) => void; initialThemeId?: string };
+export default function LibraryView({ onView, initialThemeId }: Props) {
+  const contract = useInterface();
+  const [tab, setTab] = useState("themes");
+  const [limit, setLimit] = useState(20);
+  const [offset, setOffset] = useState(0);
+  const [revision, setRevision] = useState(0);
   const [themes, setThemes] = useState<ThemeReportSummary[]>([]);
-  const [themesLoading, setThemesLoading] = useState(true);
-  const [themesError, setThemesError] = useState<string | null>(null);
-
   const [answers, setAnswers] = useState<SavedAnswer[]>([]);
-  const [answersLoading, setAnswersLoading] = useState(true);
-  const [answersError, setAnswersError] = useState<string | null>(null);
-
-  const [selectedTheme, setSelectedTheme] = useState<ThemeReportDetail | null>(null);
-  const [themeDetailLoading, setThemeDetailLoading] = useState(false);
-
-  const [selectedAnswer, setSelectedAnswer] = useState<SavedAnswer | null>(null);
-  const [answerDetailLoading, setAnswerDetailLoading] = useState(false);
-  const [sourceStatuses, setSourceStatuses] = useState<Record<string, "available" | "unavailable">>({});
-
+  const [total, setTotal] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [selectedId, setSelectedId] = useState("");
+  const [report, setReport] = useState<ThemeReportDetail | null>(null);
+  const [answer, setAnswer] = useState<SavedAnswer | null>(null);
+  const [detailBusy, setDetailBusy] = useState(false);
+  const [model, setModel] = useState("");
   const [regenerating, setRegenerating] = useState(false);
-
-  const mountedRef = useRef(true);
+  const [confirm, setConfirm] = useState(false);
+  const [feedback, setFeedback] = useState("");
   useEffect(() => {
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
-
-  async function pollUntilDone(id: string) {
-    while (mountedRef.current) {
-      await new Promise((resolve) => window.setTimeout(resolve, 2000));
-      if (!mountedRef.current) return;
-      let report: ThemeReportDetail;
-      try {
-        report = await getTheme(id);
-      } catch (e) {
-        if (mountedRef.current) setThemesError(e instanceof Error ? e.message : "Failed to check report status");
-        return;
-      }
-      if (!mountedRef.current) return;
-      setSelectedTheme(report);
-      if (report.status !== "generating") return;
+    if (initialThemeId) {
+      setTab("themes");
+      setSelectedId(initialThemeId);
     }
-  }
-
-  useEffect(() => {
-    let active = true;
-    setThemesLoading(true);
-    setThemesError(null);
-    listThemes()
-      .then((resp) => {
-        if (active) setThemes(resp.reports || []);
-      })
-      .catch((e) => {
-        if (active) setThemesError(e instanceof Error ? e.message : "Failed to load themes");
-      })
-      .finally(() => {
-        if (active) setThemesLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    setAnswersLoading(true);
-    setAnswersError(null);
-    listAnswers()
-      .then((resp) => {
-        if (active) setAnswers(resp.answers || []);
-      })
-      .catch((e) => {
-        if (active) setAnswersError(e instanceof Error ? e.message : "Failed to load answers");
-      })
-      .finally(() => {
-        if (active) setAnswersLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!initialThemeId) return;
-    setTab("themes");
-    void openTheme(initialThemeId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialThemeId]);
-
-  async function openTheme(id: string) {
-    setThemeDetailLoading(true);
-    setSelectedTheme(null);
-    try {
-      const report = await getTheme(id);
-      setSelectedTheme(report);
-      if (report.status === "generating") void pollUntilDone(id);
-    } catch (e) {
-      setThemesError(e instanceof Error ? e.message : "Failed to load report");
-    } finally {
-      setThemeDetailLoading(false);
-    }
-  }
-
-  async function openAnswer(id: string) {
-    setAnswerDetailLoading(true);
-    setSelectedAnswer(null);
-    setSourceStatuses({});
-    try {
-      const ans = await getAnswer(id);
-      setSelectedAnswer(ans);
-      const statuses: Record<string, "available" | "unavailable"> = {};
-      for (const item of ans.evidence_snapshot || []) {
-        try {
-          const resp = await fetch(`/api/sources/${item.source_id}`, {
-            credentials: "include",
-          });
-          statuses[item.source_id] = resp.ok ? "available" : "unavailable";
-        } catch {
-          statuses[item.source_id] = "unavailable";
+  useEffect(() => {
+    let active = true;
+    setBusy(true);
+    setError("");
+    const request =
+      tab === "themes" ? listThemes(limit, offset) : listAnswers(limit, offset);
+    request
+      .then((r) => {
+        if (!active) return;
+        if ("reports" in r) setThemes(r.reports || []);
+        else setAnswers(r.answers || []);
+        setTotal(r.total || 0);
+      })
+      .catch((e) => {
+        if (active) setError(e.message);
+      })
+      .finally(() => {
+        if (active) setBusy(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [tab, limit, offset, revision]);
+  useEffect(() => {
+    if (!selectedId) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    setDetailBusy(true);
+    setError("");
+    setFeedback("");
+    setReport(null);
+    setAnswer(null);
+    async function load() {
+      try {
+        if (tab === "themes") {
+          const r = await getTheme(selectedId);
+          if (active) {
+            setReport(r);
+            if (r.status === "generating") timer = setTimeout(load, 2000);
+          }
+        } else {
+          const a = await getAnswer(selectedId);
+          if (active) setAnswer(a);
         }
+      } catch (e) {
+        if (active)
+          setError(e instanceof Error ? e.message : "Unable to load item");
+      } finally {
+        if (active) setDetailBusy(false);
       }
-      setSourceStatuses(statuses);
-    } catch (e) {
-      setAnswersError(e instanceof Error ? e.message : "Failed to load answer");
-    } finally {
-      setAnswerDetailLoading(false);
     }
+    void load();
+    return () => {
+      active = false;
+      if (timer) clearTimeout(timer);
+    };
+  }, [selectedId, tab]);
+  function switchTab(next: string) {
+    setTab(next);
+    setOffset(0);
+    setSelectedId("");
+    setReport(null);
+    setAnswer(null);
+    setError("");
   }
-
-  async function handleRegenerate(reportId: string) {
+  async function regenerate() {
+    if (!report) return;
     setRegenerating(true);
+    setError("");
     try {
-      const resp = await regenerateTheme(reportId);
-      setSelectedTheme(null);
-      const report = await getTheme(resp.id);
-      setSelectedTheme(report);
-      if (report.status === "generating") void pollUntilDone(resp.id);
+      const r = await regenerateTheme(report.id, model || undefined);
+      setSelectedId(r.id);
+      setRevision((r) => r + 1);
     } catch (e) {
-      setThemesError(e instanceof Error ? e.message : "Failed to regenerate");
+      setError(e instanceof Error ? e.message : "Unable to regenerate report");
     } finally {
       setRegenerating(false);
     }
   }
-
-  async function handleDeleteAnswer(id: string) {
+  async function remove() {
+    if (!answer) return;
     try {
-      await deleteAnswer(id);
-      setSelectedAnswer(null);
-      setAnswers((prev) => prev.filter((a) => a.id !== id));
+      await deleteAnswer(answer.id);
+      setSelectedId("");
+      setAnswer(null);
+      setRevision((r) => r + 1);
     } catch (e) {
-      setAnswersError(e instanceof Error ? e.message : "Failed to delete");
+      setError(e instanceof Error ? e.message : "Unable to delete answer");
+    } finally {
+      setConfirm(false);
     }
   }
-
+  async function copy(value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setFeedback("Copied");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to copy");
+    }
+  }
+  const items = tab === "themes" ? themes : answers;
   return (
     <div className="content">
-      <div className="query-panel">
-        <div className="search-controls">
-          <button
-            className={`ghost-button${tab === "themes" ? " sidebar__nav-item--active" : ""}`}
-            type="button"
-            onClick={() => setTab("themes")}
-          >
-            Theme Reports
-          </button>
-          <button
-            className={`ghost-button${tab === "answers" ? " sidebar__nav-item--active" : ""}`}
-            type="button"
-            onClick={() => setTab("answers")}
-          >
-            Saved Answers
-          </button>
-        </div>
+      <div className="tabs" aria-label="Library sections">
+        <button
+          className={`tab${tab === "themes" ? " tab--active" : ""}`}
+          aria-pressed={tab === "themes"}
+          onClick={() => switchTab("themes")}
+        >
+          Theme reports
+        </button>
+        <button
+          className={`tab${tab === "answers" ? " tab--active" : ""}`}
+          aria-pressed={tab === "answers"}
+          onClick={() => switchTab("answers")}
+        >
+          Saved answers
+        </button>
       </div>
-
-      {tab === "themes" ? (
-        <section className="results-panel">
-          <div className="results-panel__header">
-            <h3>Theme Reports</h3>
+      {error ? (
+        <p className="panel-state--error" role="alert">
+          {error}
+        </p>
+      ) : null}
+      {feedback ? (
+        <p className="feedback-message" role="status">
+          <Icon name="check" />
+          {feedback}
+        </p>
+      ) : null}
+      {selectedId ? (
+        <>
+          <div className="community-actions">
+            <button
+              className="secondary-button"
+              onClick={() => {
+                setSelectedId("");
+                setReport(null);
+                setAnswer(null);
+              }}
+            >
+              <Icon name="back" />
+              Back to {tab === "themes" ? "reports" : "answers"}
+            </button>
           </div>
-
-          {selectedTheme ? (
-            <div className="community-panel">
-              <button className="ghost-button" type="button" onClick={() => setSelectedTheme(null)}>
-                ← Back to reports
-              </button>
-              <div className="theme-report-detail">
-                <div className="theme-report-detail__header">
-                  <span className={statusBadgeClass(selectedTheme.status)}>
-                    {selectedTheme.status}
-                  </span>
-                  <span className="run-history-item__id">{selectedTheme.run_id.slice(0, 8)}</span>
-                  <span>{selectedTheme.model}</span>
-                  <span className="run-history-item__date">
-                    {new Date(selectedTheme.created_at).toLocaleString()}
-                  </span>
-                </div>
-
-                {selectedTheme.status === "generating" ? (
-                  <p className="panel-state">Generating report… this page updates automatically.</p>
-                ) : null}
-
-                {(selectedTheme.status === "partial" || selectedTheme.status === "failed") &&
-                selectedTheme.failed_community_ids?.length ? (
-                  <div className="theme-report-failed">
-                    <p>
-                      Failed community IDs: {selectedTheme.failed_community_ids.join(", ")}
-                    </p>
-                    <button
-                      className="ghost-button"
-                      type="button"
-                      disabled={regenerating}
-                      onClick={() => handleRegenerate(selectedTheme.id)}
-                    >
-                      {regenerating ? "Regenerating..." : "Regenerate"}
-                    </button>
-                  </div>
-                ) : null}
-
-                {selectedTheme.report.buckets?.length ? (
-                  <div className="theme-buckets">
-                    {selectedTheme.report.buckets.map((bucket, bi) => (
-                      <div className="theme-bucket" key={`bucket-${bi}`}>
-                        <h4 className="theme-bucket__label">{bucket.name}</h4>
-                        {bucket.why ? <p className="theme-bucket__why">{bucket.why}</p> : null}
-                        <div className="community-cards">
-                          {selectedTheme.report.communities
-                            ?.filter((c) => bucket.member_community_labels.includes(c.label))
-                            .map((c, ci) => renderCommunityCard(c, `comm-${bi}-${ci}`))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : selectedTheme.report.communities?.length ? (
-                  <div className="community-cards">
-                    {selectedTheme.report.communities.map((c, ci) => renderCommunityCard(c, `comm-${ci}`))}
-                  </div>
-                ) : null}
-
-                {selectedTheme.report.narrative ? (
-                  <div className="theme-narrative">
-                    <h4>Cross-community narrative</h4>
-                    <ReactMarkdown>{selectedTheme.report.narrative}</ReactMarkdown>
-                  </div>
-                ) : null}
-
-                {selectedTheme.report.cleanup_recommendations?.length ? (
-                  <div className="theme-cleanup">
-                    <h4>Cleanup recommendations</h4>
-                    <ul>
-                      {selectedTheme.report.cleanup_recommendations.map((rec, i) => (
-                        <li key={i}>{rec}</li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
+          {detailBusy ? (
+            <div
+              className="loading-evidence"
+              role="status"
+              aria-label="Loading library item"
+            >
+              <span />
+              <span />
+              <span />
+            </div>
+          ) : null}
+          {report ? (
+            <section className="theme-report-detail">
+              <div className="results-panel__header">
+                <h2>Theme report</h2>
+                <span
+                  className={`run-status-badge run-status-badge--${report.status}`}
+                >
+                  {report.status}
+                </span>
               </div>
-            </div>
-          ) : themeDetailLoading ? (
-            <p className="panel-state">Loading report...</p>
-          ) : themesError ? (
-            <p className="panel-state panel-state--error">{themesError}</p>
-          ) : themesLoading ? (
-            <p className="panel-state">Loading...</p>
-          ) : themes.length === 0 ? (
-            <p className="panel-state">
-              No theme reports yet — generate one from a community run
-            </p>
-          ) : (
-            <div className="run-history-list">
-              {themes.map((theme) => (
-                <div className="run-history-item" key={theme.id}>
-                  <div className="run-history-item__info">
-                    <span className={statusBadgeClass(theme.status)}>
-                      {theme.status}
-                    </span>
-                    <span className="run-history-item__id">{theme.run_id.slice(0, 8)}</span>
-                    <span className="run-history-item__meta">{theme.model}</span>
-                    <span className="run-history-item__date">
-                      {new Date(theme.created_at).toLocaleString()}
-                    </span>
-                  </div>
+              <p className="field-default">
+                {report.model} / {new Date(report.created_at).toLocaleString()}
+              </p>
+              {report.status === "generating" ? (
+                <p className="panel-state" role="status">
+                  Generating the report. This view updates as the server
+                  finishes.
+                </p>
+              ) : null}
+              {report.status === "failed" ||
+              report.failed_community_ids?.length ? (
+                <p className="panel-state--error">
+                  {report.failed_community_ids?.length
+                    ? `Failed community IDs: ${report.failed_community_ids.join(", ")}`
+                    : "Report generation failed."}
+                </p>
+              ) : null}
+              {report.report?.narrative ? (
+                <section className="theme-narrative">
+                  <Markdown>{report.report.narrative}</Markdown>
+                </section>
+              ) : null}
+              <div className="theme-buckets">
+                {report.report?.buckets?.map((b, i) => (
+                  <article className="theme-bucket" key={i}>
+                    <h3>{b.name}</h3>
+                    <p className="theme-bucket__why">{b.why}</p>
+                    <p className="field-default">
+                      {b.member_community_labels.join(", ")}
+                    </p>
+                  </article>
+                ))}
+              </div>
+              <div className="community-cards">
+                {report.report?.communities?.map((c, i) => (
+                  <article className="community-card" key={i}>
+                    <div className="community-card__header">
+                      <h3>{c.label}</h3>
+                      <span>
+                        {c.community_type}
+                        {c.cross_source ? " / Cross-source" : ""}
+                      </span>
+                    </div>
+                    <Markdown>{c.summary}</Markdown>
+                    <p className="field-default">Confidence: {c.confidence}</p>
+                    {c.key_entities?.length ? (
+                      <p className="community-card__entities">
+                        Key entities: {c.key_entities.join(", ")}
+                      </p>
+                    ) : null}
+                    {c.key_sources?.length ? (
+                      <p className="community-card__sources">
+                        Key sources: {c.key_sources.join(", ")}
+                      </p>
+                    ) : null}
+                    <details>
+                      <summary>Evidence & entities</summary>
+                      {c.evidence_chunks?.map((e, j) => (
+                        <div className="community-card__evidence-chunk" key={j}>
+                          <p className="community-card__evidence-source">
+                            {e.source}
+                          </p>
+                          <Markdown>{e.content}</Markdown>
+                        </div>
+                      ))}
+                      <p className="field-default">
+                        {c.all_entities?.join(", ")}
+                      </p>
+                    </details>
+                  </article>
+                ))}
+              </div>
+              {report.report?.cleanup_recommendations?.length ? (
+                <section className="theme-cleanup">
+                  <h3>Cleanup recommendations</h3>
+                  <ul>
+                    {report.report.cleanup_recommendations.map((r, i) => (
+                      <li key={i}>{r}</li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
+              <div className="theme-generation">
+                <label>
+                  Regeneration model
+                  <FieldHelp text="Model to use when regenerating this report. Omit to use the effective server default." />
+                  <input
+                    value={model}
+                    onChange={(e) => setModel(e.target.value)}
+                    placeholder={String(
+                      contract?.defaults.RegenerateThemeRequest?.model || "",
+                    )}
+                  />
+                  <span className="field-default">
+                    Default:{" "}
+                    {String(
+                      contract?.defaults.RegenerateThemeRequest?.model ||
+                        contract?.defaults.ThemeRequest?.model ||
+                        "Loading…",
+                    )}
+                  </span>
+                </label>
+                <button
+                  className="primary-button"
+                  disabled={regenerating || report.status === "generating"}
+                  onClick={() => void regenerate()}
+                >
+                  {regenerating ? "Submitting…" : "Regenerate"}
+                </button>
+                <button
+                  className="secondary-button"
+                  onClick={() => void copy(JSON.stringify(report, null, 2))}
+                >
+                  <Icon name="copy" />
+                  Copy report JSON
+                </button>
+              </div>
+              <details className="trace-view">
+                <summary>Full report JSON</summary>
+                <pre>{JSON.stringify(report, null, 2)}</pre>
+              </details>
+            </section>
+          ) : null}
+          {answer ? (
+            <section className="saved-answer-detail">
+              <h2 className="saved-answer__question">{answer.question}</h2>
+              <p className="field-default">
+                {answer.model} / {new Date(answer.created_at).toLocaleString()}
+              </p>
+              <div className="saved-answer__body">
+                <Markdown>{answer.answer}</Markdown>
+              </div>
+              <h3>Saved evidence</h3>
+              {answer.evidence_snapshot?.map((e, i) => (
+                <article className="saved-answer__evidence-item" key={i}>
                   <button
-                    className="primary-button"
-                    type="button"
-                    onClick={() => openTheme(theme.id)}
+                    className="ghost-button"
+                    onClick={() => onView(e.source_id)}
                   >
-                    View Report
+                    <Icon name="source" />
+                    {e.source_name || e.source_id}
                   </button>
-                </div>
+                  <Markdown>{e.text}</Markdown>
+                </article>
               ))}
-            </div>
-          )}
-        </section>
+              <details className="trace-view">
+                <summary>Saved retrieval parameters</summary>
+                <pre>{JSON.stringify(answer.params, null, 2)}</pre>
+              </details>
+              <div className="community-actions">
+                <button
+                  className="secondary-button"
+                  onClick={() => void copy(answer.answer)}
+                >
+                  <Icon name="copy" />
+                  Copy answer
+                </button>
+                <button
+                  className="danger-button"
+                  onClick={() => setConfirm(true)}
+                >
+                  Delete answer
+                </button>
+              </div>
+            </section>
+          ) : null}
+        </>
       ) : (
         <section className="results-panel">
           <div className="results-panel__header">
-            <h3>Saved Answers</h3>
+            <h2>{tab === "themes" ? "Theme reports" : "Saved answers"}</h2>
+            <span>{total} items</span>
           </div>
-
-          {selectedAnswer ? (
-            <div className="community-panel">
+          <ListingOptions
+            path={tab === "themes" ? "/api/themes" : "/api/answers"}
+            limit={limit}
+            offset={offset}
+            onApply={(nextLimit, nextOffset) => {
+              setLimit(nextLimit);
+              setOffset(nextOffset);
+            }}
+          />
+          {busy ? (
+            <p className="panel-state" role="status">
+              Loading…
+            </p>
+          ) : !items.length ? (
+            <div className="empty-state">
+              <Icon name="library" />
+              <h3>
+                {tab === "themes"
+                  ? "No theme reports yet"
+                  : "No saved answers yet"}
+              </h3>
+              <p>
+                {tab === "themes"
+                  ? "Generate a report from a completed community run."
+                  : "Save an answer from the Answer view."}
+              </p>
+            </div>
+          ) : null}
+          {items.map((item) => (
+            <article className="run-history-item" key={item.id}>
+              <div className="run-history-item__info">
+                {"question" in item ? (
+                  <strong>{item.question}</strong>
+                ) : (
+                  <span
+                    className={`run-status-badge run-status-badge--${item.status}`}
+                  >
+                    {item.status}
+                  </span>
+                )}
+                <span>{item.model}</span>
+                <span className="run-history-item__date">
+                  {new Date(item.created_at).toLocaleString()}
+                </span>
+              </div>
               <button
                 className="ghost-button"
-                type="button"
-                onClick={() => setSelectedAnswer(null)}
+                onClick={() => setSelectedId(item.id)}
               >
-                ← Back to answers
+                Open
               </button>
-              <div className="saved-answer-detail">
-                <div className="theme-report-detail__header">
-                  <span className="run-history-item__date">
-                    {new Date(selectedAnswer.created_at).toLocaleString()}
-                  </span>
-                  <span>{selectedAnswer.model}</span>
-                </div>
-                <h4 className="saved-answer__question">{selectedAnswer.question}</h4>
-                <div className="saved-answer__body">
-                  <ReactMarkdown>{selectedAnswer.answer}</ReactMarkdown>
-                </div>
-                {selectedAnswer.evidence_snapshot?.length ? (
-                  <div className="saved-answer__evidence">
-                    <h4>Evidence</h4>
-                    {selectedAnswer.evidence_snapshot.map((item, i) => {
-                      const status =
-                        sourceStatuses[item.source_id] || "available";
-                      return (
-                        <div className="saved-answer__evidence-item" key={`ev-${i}`}>
-                          {status === "unavailable" ? (
-                            <p className="panel-state panel-state--error">
-                              source no longer available
-                            </p>
-                          ) : null}
-                          <p className="saved-answer__evidence-text">{item.text}</p>
-                          <div className="saved-answer__evidence-meta">
-                            <span className="result-card__meta">
-                              {item.source_name}
-                            </span>
-                            {status === "available" ? (
-                              <button
-                                className="ghost-button"
-                                type="button"
-                                onClick={() => onView(item.source_id)}
-                              >
-                                View
-                              </button>
-                            ) : null}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : null}
-                <div className="community-actions">
-                  <button
-                    className="secondary-button"
-                    type="button"
-                    onClick={() => handleDeleteAnswer(selectedAnswer.id)}
-                  >
-                    Delete
-                  </button>
-                </div>
-              </div>
-            </div>
-          ) : answerDetailLoading ? (
-            <p className="panel-state">Loading answer...</p>
-          ) : answersError ? (
-            <p className="panel-state panel-state--error">{answersError}</p>
-          ) : answersLoading ? (
-            <p className="panel-state">Loading...</p>
-          ) : answers.length === 0 ? (
-            <p className="panel-state">No saved answers yet</p>
-          ) : (
-            <div className="run-history-list">
-              {answers.map((ans) => (
-                <div className="run-history-item" key={ans.id}>
-                  <div className="run-history-item__info">
-                    <span className="run-history-item__question">
-                      {ans.question.length > 80
-                        ? `${ans.question.slice(0, 80)}...`
-                        : ans.question}
-                    </span>
-                    <span>{ans.model}</span>
-                    <span className="run-history-item__date">
-                      {new Date(ans.created_at).toLocaleString()}
-                    </span>
-                  </div>
-                  <button
-                    className="ghost-button"
-                    type="button"
-                    onClick={() => openAnswer(ans.id)}
-                  >
-                    View
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
+            </article>
+          ))}
+          <div className="source-paginator">
+            <button
+              className="secondary-button"
+              disabled={busy || offset === 0}
+              onClick={() => setOffset(Math.max(0, offset - limit))}
+            >
+              Previous
+            </button>
+            <span>
+              {offset + Math.min(1, items.length)}–{offset + items.length} of{" "}
+              {total}
+            </span>
+            <button
+              className="secondary-button"
+              disabled={busy || offset + limit >= total}
+              onClick={() => setOffset(offset + limit)}
+            >
+              Next
+            </button>
+          </div>
         </section>
       )}
+      {confirm ? (
+        <ConfirmDialog
+          title="Permanently delete this answer?"
+          onCancel={() => setConfirm(false)}
+          onConfirm={() => remove()}
+        >
+          <p>
+            The answer and its saved evidence snapshot will be removed. The
+            original sources are retained.
+          </p>
+        </ConfirmDialog>
+      ) : null}
     </div>
   );
 }

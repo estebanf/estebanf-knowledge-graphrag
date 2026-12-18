@@ -1,92 +1,95 @@
 import { useState } from "react";
-
 import AddToWorkingSetControl from "./AddToWorkingSetControl";
+import Markdown from "./Markdown";
+import Icon from "./Icon";
 import type { InsightResult } from "../lib/api";
 
-type InsightCardProps = {
+type Props = {
   result: InsightResult;
-  onView: (sourceId: string) => void;
+  onView: (id: string) => void;
   onCopy: (text: string) => Promise<void>;
 };
-
-function primarySource(result: InsightResult) {
-  return result.sources?.[0];
-}
-
-function sourceLabel(result: InsightResult): string {
-  const src = primarySource(result);
-  if (!src) return "Unknown source";
-  return src.source_metadata.source || src.source_metadata.author || "Unknown source";
-}
-
-export default function InsightCard({ result, onView, onCopy }: InsightCardProps) {
-  const src = primarySource(result);
-  const title = src?.source_metadata.title;
-  const kind = src?.source_metadata.kind;
-  const [copied, setCopied] = useState(false);
-
-  async function handleCopy() {
-    await onCopy(result.insight);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1200);
+export default function InsightCard({ result, onView, onCopy }: Props) {
+  const [feedback, setFeedback] = useState("");
+  const primary = result.sources?.[0];
+  async function copy() {
+    try {
+      await onCopy(result.insight);
+      setFeedback("Insight copied");
+    } catch (e) {
+      setFeedback(e instanceof Error ? e.message : "Unable to copy");
+    }
   }
-
   return (
     <article className="result-card">
       <div className="result-card__header">
         <div>
           <div className="result-card__meta">
-            <span className="badge">
-              {kind ? `insight · ${kind}` : "insight"}
+            <Icon name="answer" />
+            <span>Insight</span>
+            <span>
+              {String(
+                primary?.source_metadata.source ||
+                  primary?.source_metadata.author ||
+                  "",
+              )}
             </span>
-            <span>{sourceLabel(result)}</span>
-            {result.sources && result.sources.length > 1 ? (
-              <span className="result-card__source-count">
-                +{result.sources.length - 1} more source{result.sources.length > 2 ? "s" : ""}
-              </span>
-            ) : null}
           </div>
-          {title ? <h4 className="result-card__title">{title}</h4> : null}
-          {result.topics && result.topics.length > 0 ? (
-            <div className="result-card__topics">
-              {result.topics.map((t) => (
-                <span key={t} className="topic-tag">
-                  {t}
-                </span>
-              ))}
-            </div>
-          ) : null}
           <div className="result-card__chunk-row">
-            <p className="result-card__text">{result.insight}</p>
-            <div className="feedback-anchor">
-              <button
-                aria-label="Copy insight"
-                className="icon-button"
-                type="button"
-                onClick={handleCopy}
-              >
-                ⧉
-              </button>
-              {copied ? (
-                <span className="copy-popper" role="status">
-                  Insight copied
-                </span>
-              ) : null}
+            <div className="result-card__text">
+              <Markdown>{result.insight}</Markdown>
             </div>
+            <button
+              aria-label="Copy insight"
+              className="icon-button"
+              onClick={() => void copy()}
+            >
+              <Icon name={feedback === "Insight copied" ? "check" : "copy"} />
+            </button>
           </div>
+          {result.topics?.length ? (
+            <p className="result-card__topics">
+              Topics: {result.topics.join(", ")}
+            </p>
+          ) : null}
         </div>
-        <span className="score-chip">Score: {result.score.toFixed(3)}</span>
+        <span className="score-chip">Score {result.score.toFixed(3)}</span>
       </div>
-      {src ? (
+      {primary ? (
         <div className="result-card__actions">
-          <AddToWorkingSetControl sourceId={src.source_id} />
-          <button className="ghost-button" type="button" onClick={() => onView(src.source_id)}>
-            View
+          <button
+            className="ghost-button"
+            onClick={() => onView(primary.source_id)}
+          >
+            View source
           </button>
-          <a className="ghost-button ghost-button--muted" href={`/api/sources/${src.source_id}/download`}>
-            Download
-          </a>
+          <AddToWorkingSetControl sourceId={primary.source_id} />
         </div>
+      ) : null}
+      {result.sources && result.sources.length > 1 ? (
+        <details>
+          <summary>All supporting sources ({result.sources.length})</summary>
+          {result.sources.map((s) => (
+            <div key={s.source_id}>
+              <button
+                className="ghost-button"
+                onClick={() => onView(s.source_id)}
+              >
+                <Icon name="source" />
+                {String(
+                  s.source_metadata.title ||
+                    s.source_metadata.source ||
+                    s.source_path,
+                )}
+              </button>
+            </div>
+          ))}
+        </details>
+      ) : null}
+      {feedback ? (
+        <p className="feedback-message" role="status">
+          {feedback}
+        </p>
       ) : null}
     </article>
   );

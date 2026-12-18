@@ -1,4 +1,4 @@
-export type SourceMetadata = Record<string, string>;
+export type SourceMetadata = Record<string, unknown>;
 
 export type MetadataFilter = {
   key: string;
@@ -72,12 +72,6 @@ export type RetrieveResponse = {
   insights: RetrieveInsightResult[];
 };
 
-export type AnswerModel = {
-  id: string;
-  label: string;
-  default: boolean;
-};
-
 export type SourceDetail = {
   source_id: string;
   name?: string | null;
@@ -118,17 +112,6 @@ export type SourceInsightsResponse = {
   insights: SourceInsight[];
 };
 
-export type StreamAnswerOptions = {
-  query: string;
-  model: string;
-  source_ids?: string[];
-  seed_count?: number;
-  result_count?: number;
-  rrf_k?: number;
-  onAnswerDelta: (delta: string) => void;
-  onResults: (results: RetrieveResponse["retrieval_results"]) => void;
-};
-
 export type FacetValue = { value: string; count: number };
 
 export type FacetsResponse = { facets: Record<string, FacetValue[]> };
@@ -141,29 +124,6 @@ export type WorkingSet = {
   created_at: string;
 };
 
-export type CommunityRunRequest = {
-  scope_mode: "working_set" | "ids" | "search" | "retrieve";
-  working_set_id?: string;
-  source_ids?: string[];
-  criteria?: string[];
-  search_options?: { limit: number; min_score: number };
-  retrieve_options?: {
-    seed_count?: number;
-    result_count?: number;
-    rrf_k?: number;
-  };
-  resolution?: number;
-  semantic_threshold?: number;
-  source_cooc_weight?: number;
-  cross_source_top_k?: number;
-  max_cross_source_queries?: number;
-  cutoff?: number;
-  min_community_size?: number;
-  top_k_chunks?: number;
-  summarize?: boolean;
-  summarize_model?: string;
-};
-
 export type CommunityRunSummary = {
   run_id: string;
   status: "running" | "completed" | "failed";
@@ -173,7 +133,7 @@ export type CommunityRunSummary = {
 };
 
 export type CommunityRunDetail = CommunityRunSummary & {
-  params: CommunityRunRequest;
+  params: Record<string, unknown>;
 };
 
 export type StageEntry = {
@@ -203,17 +163,28 @@ export function onAuthError(fn: AuthErrorListener | null): void {
   authErrorListener = fn;
 }
 
-function ensureOk(response: Response): void {
+async function ensureOk(response: Response): Promise<void> {
   if (response.status === 401) {
     if (authErrorListener) authErrorListener();
     throw new UnauthorizedError();
   }
   if (!response.ok) {
-    throw new Error(`Request failed: ${response.status}`);
+    const payload = await response.json().catch(() => null);
+    const detail = payload?.detail;
+    throw new Error(
+      typeof detail === "string"
+        ? detail
+        : Array.isArray(detail)
+          ? detail.map((item: { msg: string }) => item.msg).join("; ")
+          : `Request failed: ${response.status}`,
+    );
   }
 }
 
-export async function authFetch(input: RequestInfo, init: RequestInit = {}): Promise<Response> {
+export async function authFetch(
+  input: RequestInfo,
+  init: RequestInit = {},
+): Promise<Response> {
   const response = await fetch(input, { credentials: "include", ...init });
   if (response.status === 401 && authErrorListener) {
     authErrorListener();
@@ -231,7 +202,7 @@ async function postJson<T>(url: string, body: object): Promise<T> {
     body: JSON.stringify(body),
   });
 
-  ensureOk(response);
+  await ensureOk(response);
   return response.json() as Promise<T>;
 }
 
@@ -245,186 +216,104 @@ async function patchJson<T>(url: string, body: object): Promise<T> {
     body: JSON.stringify(body),
   });
 
-  ensureOk(response);
+  await ensureOk(response);
   return response.json() as Promise<T>;
 }
 
-export function search(query: string, limit: number, minScore: number): Promise<SearchResponse> {
-  return postJson<SearchResponse>("/api/search", {
-    query,
-    limit,
-    min_score: minScore,
-  });
-}
-
-export type RetrieveOptions = {
-  source_ids?: string[];
-  filters?: Record<string, string>;
-  seed_count?: number;
-  result_count?: number;
-  rrf_k?: number;
-  entity_confidence_threshold?: number;
-  first_hop_similarity_threshold?: number;
-  second_hop_similarity_threshold?: number;
-  trace?: boolean;
-};
-
-export function retrieve(query: string, options: RetrieveOptions = {}): Promise<RetrieveResponse> {
-  return postJson<RetrieveResponse>("/api/retrieve", {
-    query,
-    ...(options.source_ids?.length ? { source_ids: options.source_ids } : {}),
-    ...(options.filters && Object.keys(options.filters).length ? { filters: options.filters } : {}),
-    ...(options.seed_count != null ? { seed_count: options.seed_count } : {}),
-    ...(options.result_count != null ? { result_count: options.result_count } : {}),
-    ...(options.rrf_k != null ? { rrf_k: options.rrf_k } : {}),
-    ...(options.entity_confidence_threshold != null
-      ? { entity_confidence_threshold: options.entity_confidence_threshold }
-      : {}),
-    ...(options.first_hop_similarity_threshold != null
-      ? { first_hop_similarity_threshold: options.first_hop_similarity_threshold }
-      : {}),
-    ...(options.second_hop_similarity_threshold != null
-      ? { second_hop_similarity_threshold: options.second_hop_similarity_threshold }
-      : {}),
-    ...(options.trace ? { trace: options.trace } : {}),
-  });
-}
-
-export async function getAnswerModels(): Promise<AnswerModel[]> {
-  const response = await fetch("/api/answer/models", { credentials: "include" });
-  ensureOk(response);
-  const payload = (await response.json()) as { models: AnswerModel[] };
-  return payload.models ?? [];
-}
-
-export async function streamAnswer(options: StreamAnswerOptions): Promise<void> {
-  const response = await fetch("/api/answer/stream", {
-    method: "POST",
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      query: options.query,
-      model: options.model,
-      ...(options.source_ids?.length ? { source_ids: options.source_ids } : {}),
-      ...(options.seed_count != null ? { seed_count: options.seed_count } : {}),
-      ...(options.result_count != null ? { result_count: options.result_count } : {}),
-      ...(options.rrf_k != null ? { rrf_k: options.rrf_k } : {}),
-    }),
-  });
-
-  if (!response.body) {
-    ensureOk(response);
-    throw new Error(`Request failed: ${response.status}`);
-  }
-  ensureOk(response);
-
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) {
-      break;
-    }
-    buffer += decoder.decode(value, { stream: true });
-    const events = buffer.split("\n\n");
-    buffer = events.pop() ?? "";
-
-    for (const eventBlock of events) {
-      const eventName = eventBlock
-        .split("\n")
-        .find((line) => line.startsWith("event: "))
-        ?.slice(7)
-        .trim();
-      const data = eventBlock
-        .split("\n")
-        .find((line) => line.startsWith("data: "))
-        ?.slice(6);
-
-      if (!eventName || !data) {
-        continue;
-      }
-
-      const payload = JSON.parse(data);
-      if (eventName == "answer_delta") {
-        options.onAnswerDelta(payload.delta ?? "");
-      } else if (eventName == "results") {
-        options.onResults(payload.retrieval_results ?? []);
-      }
-    }
-  }
-}
-
 export async function getSource(sourceId: string): Promise<SourceDetail> {
-  const response = await fetch(`/api/sources/${sourceId}`, { credentials: "include" });
-  ensureOk(response);
+  const response = await fetch(`/api/sources/${sourceId}`, {
+    credentials: "include",
+  });
+  await ensureOk(response);
   return response.json() as Promise<SourceDetail>;
 }
 
-export async function listSources(limit = 20, offset = 0, metadataFilters: MetadataFilter[] = [], q = ""): Promise<SourceListResponse> {
+export async function listSources(
+  limit = 20,
+  offset = 0,
+  metadataFilters: MetadataFilter[] = [],
+  q = "",
+): Promise<SourceListResponse> {
   const params = new URLSearchParams({
     limit: String(limit),
     offset: String(offset),
   });
-  metadataFilters.forEach((filter) => params.append("metadata", `${filter.key}:${filter.value}`));
+  metadataFilters.forEach((filter) =>
+    params.append("metadata", `${filter.key}:${filter.value}`),
+  );
   if (q.trim()) params.set("q", q.trim());
-  const response = await fetch(`/api/sources?${params.toString()}`, { credentials: "include" });
-  ensureOk(response);
+  const response = await fetch(`/api/sources?${params.toString()}`, {
+    credentials: "include",
+  });
+  await ensureOk(response);
   return response.json() as Promise<SourceListResponse>;
 }
 
-export async function getSourceInsights(sourceId: string): Promise<SourceInsightsResponse> {
-  const response = await fetch(`/api/sources/${sourceId}/insights`, { credentials: "include" });
-  ensureOk(response);
+export async function getSourceInsights(
+  sourceId: string,
+): Promise<SourceInsightsResponse> {
+  const response = await fetch(`/api/sources/${sourceId}/insights`, {
+    credentials: "include",
+  });
+  await ensureOk(response);
   return response.json() as Promise<SourceInsightsResponse>;
 }
 
-export async function getFacets(metadataFilters: MetadataFilter[] = []): Promise<FacetsResponse> {
+export async function getFacets(
+  metadataFilters: MetadataFilter[] = [],
+): Promise<FacetsResponse> {
   const params = new URLSearchParams();
-  metadataFilters.forEach((filter) => params.append("metadata", `${filter.key}:${filter.value}`));
+  metadataFilters.forEach((filter) =>
+    params.append("metadata", `${filter.key}:${filter.value}`),
+  );
   const query = params.toString();
-  const response = await fetch(`/api/sources/facets${query ? `?${query}` : ""}`, { credentials: "include" });
-  ensureOk(response);
+  const response = await fetch(
+    `/api/sources/facets${query ? `?${query}` : ""}`,
+    { credentials: "include" },
+  );
+  await ensureOk(response);
   return response.json() as Promise<FacetsResponse>;
 }
 
-export async function listWorkingSets(): Promise<{ working_sets: WorkingSet[] }> {
+export async function listWorkingSets(): Promise<{
+  working_sets: WorkingSet[];
+}> {
   const response = await fetch("/api/working-sets", { credentials: "include" });
-  ensureOk(response);
+  await ensureOk(response);
   const payload = (await response.json()) as { working_sets: WorkingSet[] };
   return payload.working_sets ? payload : { working_sets: [] };
 }
 
-export function createWorkingSet(name: string, source_ids: string[]): Promise<{ id: string }> {
+export function createWorkingSet(
+  name: string,
+  source_ids: string[],
+): Promise<{ id: string }> {
   return postJson("/api/working-sets", { name, source_ids });
 }
 
-export function updateWorkingSet(id: string, payload: { name?: string; source_ids?: string[] }): Promise<WorkingSet> {
+export function updateWorkingSet(
+  id: string,
+  payload: { name?: string; source_ids?: string[] },
+): Promise<WorkingSet> {
   return patchJson(`/api/working-sets/${id}`, payload);
 }
 
-export async function deleteWorkingSet(id: string): Promise<{ deleted: string }> {
-  const response = await fetch(`/api/working-sets/${id}`, { method: "DELETE", credentials: "include" });
-  ensureOk(response);
+export async function deleteWorkingSet(
+  id: string,
+): Promise<{ deleted: string }> {
+  const response = await fetch(`/api/working-sets/${id}`, {
+    method: "DELETE",
+    credentials: "include",
+  });
+  await ensureOk(response);
   return response.json() as Promise<{ deleted: string }>;
 }
 
-export function startCommunityRun(request: CommunityRunRequest): Promise<{ run_id: string }> {
-  return postJson<{ run_id: string }>("/api/community/runs", request);
-}
-
-export async function listCommunityRuns(): Promise<{ runs: CommunityRunSummary[] }> {
-  const response = await fetch("/api/community/runs", { credentials: "include" });
-  ensureOk(response);
-  return response.json() as Promise<{ runs: CommunityRunSummary[] }>;
-}
-
 export async function getCommunityRun(id: string): Promise<CommunityRunDetail> {
-  const response = await fetch(`/api/community/runs/${id}`, { credentials: "include" });
-  ensureOk(response);
+  const response = await fetch(`/api/community/runs/${id}`, {
+    credentials: "include",
+  });
+  await ensureOk(response);
   return response.json() as Promise<CommunityRunDetail>;
 }
 
@@ -439,10 +328,10 @@ export async function streamRunEvents(
   });
 
   if (!response.body) {
-    ensureOk(response);
+    await ensureOk(response);
     throw new Error(`Request failed: ${response.status}`);
   }
-  ensureOk(response);
+  await ensureOk(response);
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
@@ -465,9 +354,7 @@ export async function streamRunEvents(
         .find((line) => line.startsWith("event: "))
         ?.slice(7)
         .trim();
-      const data = lines
-        .find((line) => line.startsWith("data: "))
-        ?.slice(6);
+      const data = lines.find((line) => line.startsWith("data: "))?.slice(6);
 
       if (!eventName || !data) {
         continue;
@@ -536,33 +423,6 @@ export type CommunityResponse = {
   }>;
 };
 
-export type CommunityRequestOptions = {
-  scope_mode: "ids" | "search" | "retrieve";
-  source_ids?: string[];
-  criteria?: string[];
-  search_options?: { limit: number; min_score: number };
-  retrieve_options?: {
-    seed_count?: number;
-    result_count?: number;
-    rrf_k?: number;
-  };
-  community_options?: {
-    semantic_threshold?: number;
-    source_cooc_weight?: number;
-    cross_source_top_k?: number;
-    max_cross_source_queries?: number;
-    resolution?: number;
-    cutoff?: number;
-    min_community_size?: number;
-    top_k_chunks?: number;
-  };
-  summarize_model?: string;
-};
-
-export function community(options: CommunityRequestOptions): Promise<CommunityResponse> {
-  return postJson<CommunityResponse>("/api/community", options);
-}
-
 export type ThemeReportSummary = {
   id: string;
   run_id: string;
@@ -620,7 +480,10 @@ export type SavedAnswer = {
   created_at: string;
 };
 
-export function generateTheme(runId: string, model?: string): Promise<{ id: string }> {
+export function generateTheme(
+  runId: string,
+  model?: string,
+): Promise<{ id: string }> {
   return postJson<{ id: string }>("/api/themes", {
     run_id: runId,
     ...(model ? { model } : {}),
@@ -630,20 +493,33 @@ export function generateTheme(runId: string, model?: string): Promise<{ id: stri
 export async function listThemes(
   limit = 20,
   offset = 0,
-): Promise<{ reports: ThemeReportSummary[]; total: number; limit: number; offset: number }> {
-  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
-  const response = await fetch(`/api/themes?${params.toString()}`, { credentials: "include" });
-  ensureOk(response);
+): Promise<{
+  reports: ThemeReportSummary[];
+  total: number;
+  limit: number;
+  offset: number;
+}> {
+  const params = new URLSearchParams({
+    limit: String(limit),
+    offset: String(offset),
+  });
+  const response = await fetch(`/api/themes?${params.toString()}`, {
+    credentials: "include",
+  });
+  await ensureOk(response);
   return response.json();
 }
 
 export async function getTheme(id: string): Promise<ThemeReportDetail> {
   const response = await fetch(`/api/themes/${id}`, { credentials: "include" });
-  ensureOk(response);
+  await ensureOk(response);
   return response.json() as Promise<ThemeReportDetail>;
 }
 
-export function regenerateTheme(id: string, model?: string): Promise<{ id: string }> {
+export function regenerateTheme(
+  id: string,
+  model?: string,
+): Promise<{ id: string }> {
   return postJson<{ id: string }>(`/api/themes/${id}/regenerate`, {
     ...(model ? { model } : {}),
   });
@@ -656,22 +532,40 @@ export function saveAnswer(
   params: Record<string, unknown>,
   evidence: EvidenceItem[],
 ): Promise<{ id: string }> {
-  return postJson<{ id: string }>("/api/answers", { question, answer, model, params, evidence });
+  return postJson<{ id: string }>("/api/answers", {
+    question,
+    answer,
+    model,
+    params,
+    evidence,
+  });
 }
 
 export async function listAnswers(
   limit = 20,
   offset = 0,
-): Promise<{ answers: SavedAnswer[]; total: number; limit: number; offset: number }> {
-  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
-  const response = await fetch(`/api/answers?${params.toString()}`, { credentials: "include" });
-  ensureOk(response);
+): Promise<{
+  answers: SavedAnswer[];
+  total: number;
+  limit: number;
+  offset: number;
+}> {
+  const params = new URLSearchParams({
+    limit: String(limit),
+    offset: String(offset),
+  });
+  const response = await fetch(`/api/answers?${params.toString()}`, {
+    credentials: "include",
+  });
+  await ensureOk(response);
   return response.json();
 }
 
 export async function getAnswer(id: string): Promise<SavedAnswer> {
-  const response = await fetch(`/api/answers/${id}`, { credentials: "include" });
-  ensureOk(response);
+  const response = await fetch(`/api/answers/${id}`, {
+    credentials: "include",
+  });
+  await ensureOk(response);
   return response.json() as Promise<SavedAnswer>;
 }
 
@@ -680,6 +574,6 @@ export async function deleteAnswer(id: string): Promise<{ deleted: string }> {
     method: "DELETE",
     credentials: "include",
   });
-  ensureOk(response);
+  await ensureOk(response);
   return response.json() as Promise<{ deleted: string }>;
 }

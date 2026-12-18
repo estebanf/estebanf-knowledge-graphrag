@@ -14,10 +14,15 @@ from rag.api.main import create_app
 def gated_client(monkeypatch):
     """Build a client where auth gating is enforced (no test bypass)."""
     monkeypatch.delenv("RAG_BYPASS_AUTH", raising=False)
-    return TestClient(create_app())
+    return TestClient(create_app(), raise_server_exceptions=False)
 
 
 GATED_REQUESTS = [
+    ("GET", "/api/interface", None),
+    ("PATCH", "/api/sources/some-id/metadata", {"metadata": {}}),
+    ("PATCH", "/api/sources/metadata", {"source_ids": ["00000000-0000-0000-0000-000000000001"], "metadata": {"owner": "a"}}),
+    ("GET", "/api/sources/metadata-fields", None),
+    ("GET", "/api/sources/metadata-values?key=owner", None),
     ("POST", "/api/search", {"query": "x"}),
     ("POST", "/api/retrieve", {"query": "x"}),
     ("GET", "/api/sources", None),
@@ -39,10 +44,7 @@ GATED_REQUESTS = [
 
 @pytest.mark.parametrize("method,path,body", GATED_REQUESTS)
 def test_gated_endpoint_requires_credentials(gated_client, method, path, body):
-    if method == "GET":
-        resp = gated_client.get(path)
-    else:
-        resp = gated_client.post(path, json=body or {})
+    resp = gated_client.request(method, path, **({"json": body} if body is not None else {}))
     assert resp.status_code == 401, f"{method} {path} should require auth, got {resp.status_code}"
 
 

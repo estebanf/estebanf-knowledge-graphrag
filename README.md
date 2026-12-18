@@ -755,7 +755,13 @@ venv/bin/rag sources search "report" --limit 5
 - `key:value` restricts the match to that specific metadata key
 - `--limit N` caps the result count (default 20)
 
-The frontend includes a Sources tab for browsing the latest ingested sources. The left column has a search bar that triggers a live fuzzy search as you type; when empty it shows the newest 20 sources. The search combines with metadata filter chips (exact match: OR within one key, AND across keys). It renders the selected source markdown, lists linked insights with their `chunk_insights.topics` values as connection labels, and supports copying either the selected source's insight JSON or one insight's text.
+The frontend's Sources view browses the newest sources and searches metadata when you submit the search form. Open **All filters & pagination options** for metadata filters, date bounds, source IDs, limit and offset. Explore provides the counted metadata facets. Selecting a source opens its rendered markdown, linked insights and metadata in an inspector; on phones the inspector fills the screen. You can copy all linked insights as JSON or an individual insight as text.
+
+The inspector's **Metadata** tab edits the **Source name**, **Title**, and custom fields. Source name is the stored name; Title controls the display heading and falls back to the source name when empty. A Title input is available even when the source has no title metadata. Use Text for ordinary metadata; JSON preserves numbers, booleans, arrays and nested objects. Save applies the changes without re-ingestion and refreshes the source listing and facets. The `date` field must be a valid `YYYY-MM-DD` string. Concurrent metadata edits or renames return a conflict instead of overwriting changes made since the source was opened. The inspector toolbar stays outside the scrolling content.
+
+In **Sources** or **Explore**, select sources with the checkboxes, then choose **Edit metadata**. Selections can span pages. Field names autocomplete from existing metadata attributes; you can also type a new custom name. Add fields to set or remove, review the changes, then apply them to the explicit selection (up to 500 sources). Bulk edits preserve every field you leave unspecified, including each source's title. All selected sources update in one transaction; if any was removed, none are changed.
+
+Search and Retrieve metadata filters offer a **Field name** dropdown populated from active sources, including custom attributes. **Value** suggests existing values as you type, for both exact matches and each value in an any-of filter. You can enter a value directly. Date bounds remain available as `date_from` and `date_to`.
 
 ### REST API
 
@@ -801,6 +807,40 @@ GET /api/sources/{source_id}/insights
 ```
 
 `GET /api/sources/{source_id}?max_chars=N` cuts the markdown to `N` characters; the response then reports `markdown_chars` and `truncated`.
+
+Replace a source's metadata (requires the same authentication as other source routes):
+
+```http
+PATCH /api/sources/{source_id}/metadata
+Content-Type: application/json
+
+{
+  "metadata": {"title": "Revised title", "author": "Jane", "date": "2026-12-17"},
+  "expected_metadata": {"title": "Original title"},
+  "name": "Revised source name",
+  "expected_name": "Original source name"
+}
+```
+
+`metadata` is the complete replacement object: include every key to retain and omit keys to remove. Keys must be trimmed, nonempty and at most 128 characters. `expected_metadata` is optional; when supplied, it must equal the currently stored metadata or the server returns `409`. The web editor always sends it. Optional `name` renames the stored source (trimmed, nonblank, at most 500 characters); omitting it leaves the name unchanged. Optional `expected_name`, including `null`, checks the prior name under the same row lock. The response is the updated source detail. Missing or deleted sources return `404`; invalid input returns `422`. No database migration is needed.
+
+Patch selected fields across multiple sources:
+
+```http
+PATCH /api/sources/metadata
+Content-Type: application/json
+
+{
+  "source_ids": ["<source-uuid>", "<another-source-uuid>"],
+  "metadata": {"owner": "Esteban", "review": {"done": true}},
+  "remove_keys": ["obsolete"]
+}
+```
+
+This route merges `metadata` into each selected source and removes `remove_keys`; it does not replace the whole metadata object or rename sources. Supply at least one field to set or remove. A field cannot appear in both sets. Source IDs must be valid UUIDs (1–500 entries); duplicate IDs are updated once. Rows are locked in ID order and committed together. Missing or deleted sources return `409` before any update. The response contains `updated` and `source_ids`.
+
+`GET /api/sources/metadata-fields` returns `{"fields": [...]}` for all active-source metadata keys. `GET /api/sources/metadata-values?key=owner&q=est&limit=20` returns `{"values": [{"value": "Esteban", "count": 3}]}` with case-insensitive literal substring matches, ordered by count then value. `key` is required; `q` defaults to empty; `limit` defaults to 20 (1–100). Both routes require authentication.
+
 
 Page through chunks and insights across all sources that match a filter. Both take the scope, `limit` and `offset` of `GET /api/sources` and return `total`:
 
@@ -1208,6 +1248,31 @@ The shared client picks the endpoint by model family: `gpt-*` use `/responses` w
 ## Research workspace
 
 Working sets, theme reports, saved answers and source facets sit around [Community](#community) analysis. They are available from the CLI, the REST API and (read-only) the MCP server.
+
+### Web application
+
+The web app uses a dense research workspace with a dark teal navigation rail, frosted query and inspector surfaces, and amber action buttons. The accent hue is derived from the teal seed using a 137.507° golden-angle shift; text colors are adjusted separately for contrast. Glass effects fall back to solid surfaces where backdrop filtering is unavailable, and reduced-transparency and reduced-motion preferences are respected. Reading passages are capped at 68 characters of typographic width (`68ch`); smaller screens use the available width.
+
+- **Research** contains Search, Retrieve and Answer. Their options cover the corresponding request fields, including source IDs, metadata filters with multiple values per key, retrieval thresholds and trace. Defaults come from the running backend, including environment overrides. A value of `0` is retained. Help buttons work with hover, keyboard focus and tap.
+- **Evidence** distinguishes chunks and insights. Related evidence unfolds through both retrieval hops, with source links and relationship details. Answers stream as they arrive; saved evidence includes the expanded chunks and source-linked insights supplied to the answer.
+- **Sources** provides the reader, linked insights, metadata editing and source deletion. The inspector preserves the results underneath it. Browser Back and the inspector's Back button return to that context.
+- **Communities**, **Library** and **Working sets** provide community runs, paged report and answer lists, and source organization. Community detection sends the nested search, retrieval and detection options expected by the API. Reports in progress are polled until they finish, you select another item, or you return to the list.
+- **Operations** exposes every REST operation as a form, grouped by area. This includes text/file ingestion, image description, job inspection/retry/cancel, stage statistics and baselines, workers and logs, scoped chunk/insight listings, and saved-data operations. Multipart forms retain files; repeatable parameters are sent separately. Streaming operations can be disconnected with Stop waiting; work already submitted may continue on the server. Deletion, stopping all workers and replacing baselines require an explicit confirmation in the interface.
+
+On mobile, navigation moves to the bottom bar and More menu. The source inspector becomes a full-screen reader/editor. Query and result state remain available when switching research modes.
+
+`GET /api/interface` is authenticated and supplies the form contract: the API's OpenAPI document, descriptions of known fields on dictionary-based requests, the answer models and an allowlist of effective public defaults. It does not expose API keys or other settings. Browser authentication uses the existing HttpOnly session cookie; the Bearer header is excluded from generated form fields. New typed API fields appear in Operations automatically. Dictionary-based request fields must also be described in `src/rag/api/routes/interface.py`.
+
+Frontend checks:
+
+```bash
+npm --prefix frontend ci
+npm --prefix frontend run check
+npm --prefix frontend test
+npm --prefix frontend run build
+pytest -q tests/test_api_interface.py tests/test_answering.py
+```
+
 
 ### CLI
 
@@ -1676,7 +1741,7 @@ Cost and time: about $6 and about 2 hours for `--full` over ~160k chunks at `JEV
 1. Apply migration 015 and set `OPENROUTER_API_KEY`.
 2. Pilot on a small window: `venv/bin/python scripts/weekly_maintenance.py --dry-run --jev --score --since 1 --skip-entities --skip-insights --skip-consistency --skip-health`. This scores yesterday's chunks and prints the plan; nothing but `entity_mention_audit` is written.
 3. Inspect the plan and the table (`SELECT * FROM entity_mention_audit WHERE is_entity < 0.2 LIMIT 50`). Adjust `ENTITY_AUDIT_INVALID_THRESHOLD` / `ENTITY_AUDIT_RETYPE_CONFIDENCE` if the dropped examples look wrong.
-4. **Check `RETRIEVAL_ENTITY_CONFIDENCE_THRESHOLD` before the first `--execute`** against the salience distribution the dry-run prints (see the threshold note in the settings table). `--execute --jev` changes retrieval behavior: as soon as apply writes salience into `MENTIONS.confidence`, mentions below the threshold stop being used in graph expansion. The default `0.2` drops only passing mentions (level 0). If your `.env` still sets the old `0.75`, change it (a value that high would hide almost every audited mention) and restart the backend. The Retrieve view in the frontend starts at `0.2` and always sends its own value, which overrides the environment setting for UI requests; change it there too if you calibrate to another value.
+4. **Check `RETRIEVAL_ENTITY_CONFIDENCE_THRESHOLD` before the first `--execute`** against the salience distribution the dry-run prints (see the threshold note in the settings table). `--execute --jev` changes retrieval behavior: as soon as apply writes salience into `MENTIONS.confidence`, mentions below the threshold stop being used in graph expansion. The default `0.2` drops only passing mentions (level 0). If your `.env` still sets the old `0.75`, change it (a value that high would hide almost every audited mention) and restart the backend. The Retrieve view starts with the running backend's effective default and shows that value beside the option. A value changed in the form overrides the server default for that request.
 5. Run the first full backfill when no jobs are running: `venv/bin/python scripts/weekly_maintenance.py --execute --jev --full` (scores everything, then applies). It is resumable: if interrupted, rerun the same command. Then set `MAINTENANCE_JEV_ENABLED=true` so the weekly `--execute` run keeps new chunks audited.
 
 #### Jev-confirmed merges, names and near-duplicates (opt-in)

@@ -23,14 +23,18 @@ export function Login() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-100 px-4">
+    <div className="login-shell">
       <div className="login-card">
         <div className="login-card__header">
-          <h1 className="login-card__title">estebanf&apos;s RAG</h1>
-          <p className="login-card__subtitle">Knowledge graph retrieval</p>
+          <span className="brand-mark">e</span>
+          <h1 className="login-card__title">estebanf / knowledge</h1>
+          <p className="login-card__subtitle">Your research workspace</p>
         </div>
         {sessionExpired ? (
-          <p className="login-card__notice login-card__notice--expired" role="alert">
+          <p
+            className="login-card__notice login-card__notice--expired"
+            role="alert"
+          >
             Your session expired — sign in again
           </p>
         ) : null}
@@ -64,11 +68,15 @@ export function Login() {
               required
             />
           </div>
-          {error && <p className="text-sm text-rose-400" role="alert">{error}</p>}
+          {error && (
+            <p className="panel-state--error" role="alert">
+              {error}
+            </p>
+          )}
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded bg-emerald-600 px-3 py-2 text-sm font-semibold hover:bg-emerald-500 disabled:opacity-50"
+            className="primary-button"
           >
             {submitting ? "Signing in…" : "Sign in"}
           </button>

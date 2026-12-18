@@ -30,3 +30,6 @@ build/
 test_documents/
 
 .claude
+
+# Installed frontend dependencies
+frontend/node_modules/

@@ -11,7 +11,12 @@ const SOURCES = [
     source_id: "s-1",
     name: "UK1FYKOh-zs",
     file_name: "UK1FYKOh-zs.txt",
-    metadata: { kind: "youtube", source: "The ERP Perspective", title: "Why ERP projects fail", date: "2026-03-06" },
+    metadata: {
+      kind: "youtube",
+      source: "The ERP Perspective",
+      title: "Why ERP projects fail",
+      date: "2026-03-06",
+    },
     created_at: "2026-12-11T12:00:00Z",
     insight_count: 0,
   },
@@ -50,7 +55,10 @@ function installFetch() {
         );
       }
       if (url.startsWith("/api/sources")) {
-        return new Response(JSON.stringify({ sources: SOURCES, total: 1, limit: 20, offset: 0 }), { status: 200 });
+        return new Response(
+          JSON.stringify({ sources: SOURCES, total: 1, limit: 20, offset: 0 }),
+          { status: 200 },
+        );
       }
       return new Response("{}", { status: 200 });
     }),
@@ -59,7 +67,14 @@ function installFetch() {
 }
 
 function renderExplore() {
-  return render(<ExploreView onView={() => {}} onNavigateCommunity={() => {}} onNavigateRetrieve={() => {}} />);
+  return render(
+    <ExploreView
+      onView={() => {}}
+      onNavigateCommunity={() => {}}
+      onNavigateRetrieve={() => {}}
+      onMetadataUpdated={() => {}}
+    />,
+  );
 }
 
 afterEach(() => {
@@ -72,9 +87,15 @@ describe("ExploreView", () => {
     renderExplore();
 
     const list = await screen.findByLabelText("Source list");
-    expect(await within(list).findByText("Why ERP projects fail")).toBeInTheDocument();
+    expect(
+      await within(list).findByText("Why ERP projects fail"),
+    ).toBeInTheDocument();
     expect(within(list).queryByText("UK1FYKOh-zs")).not.toBeInTheDocument();
-    const march = new Date(2026, 2, 6).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+    const march = new Date(2026, 2, 6).toLocaleDateString(undefined, {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
     expect(within(list).getByText(new RegExp(march))).toBeInTheDocument();
   });
 
@@ -87,9 +108,21 @@ describe("ExploreView", () => {
 
     await userEvent.click(within(facets).getByLabelText(/^youtube/));
 
-    await waitFor(() => expect(within(facets).queryByLabelText(/Gartner/)).not.toBeInTheDocument());
-    expect(within(facets).getByLabelText(/The ERP Perspective/)).toBeInTheDocument();
-    expect(calls.some((c) => c.url.startsWith("/api/sources/facets") && c.url.includes("metadata=kind%3Ayoutube"))).toBe(true);
+    await waitFor(() =>
+      expect(
+        within(facets).queryByLabelText(/Gartner/),
+      ).not.toBeInTheDocument(),
+    );
+    expect(
+      within(facets).getByLabelText(/The ERP Perspective/),
+    ).toBeInTheDocument();
+    expect(
+      calls.some(
+        (c) =>
+          c.url.startsWith("/api/sources/facets") &&
+          c.url.includes("metadata=kind%3Ayoutube"),
+      ),
+    ).toBe(true);
   });
 
   test("a source selected earlier is dropped when another facet rules it out", async () => {
@@ -99,13 +132,25 @@ describe("ExploreView", () => {
     const facets = await screen.findByLabelText("Facet filters");
     await userEvent.click(await within(facets).findByLabelText(/Gartner/));
     await waitFor(() =>
-      expect(calls.some((c) => c.url.startsWith("/api/sources?") && c.url.includes("metadata=source%3AGartner"))).toBe(true),
+      expect(
+        calls.some(
+          (c) =>
+            c.url.startsWith("/api/sources?") &&
+            c.url.includes("metadata=source%3AGartner"),
+        ),
+      ).toBe(true),
     );
 
     await userEvent.click(within(facets).getByLabelText(/^youtube/));
 
-    await waitFor(() => expect(within(facets).queryByLabelText(/Gartner/)).not.toBeInTheDocument());
-    const last = [...calls].reverse().find((c) => c.url.startsWith("/api/sources?"));
+    await waitFor(() =>
+      expect(
+        within(facets).queryByLabelText(/Gartner/),
+      ).not.toBeInTheDocument(),
+    );
+    const last = [...calls]
+      .reverse()
+      .find((c) => c.url.startsWith("/api/sources?"));
     expect(last?.url).toContain("metadata=kind%3Ayoutube");
     expect(last?.url).not.toContain("Gartner");
   });

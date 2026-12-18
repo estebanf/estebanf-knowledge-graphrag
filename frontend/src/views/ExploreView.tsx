@@ -12,19 +12,25 @@ import {
   getFacets,
   listSources,
   listWorkingSets,
+  updateWorkingSet,
 } from "../lib/api";
 import { sourceDate, sourceTitle } from "../lib/sourceDisplay";
+import BulkMetadataEditor from "../components/BulkMetadataEditor";
 
 type ExploreViewProps = {
+  revision?: number;
   onView: (sourceId: string) => void;
   onNavigateCommunity: (sourceIds: string[]) => void;
   onNavigateRetrieve: (sourceIds: string[]) => void;
+  onMetadataUpdated: () => void;
 };
 
 const SOURCES_PAGE_SIZE = 20;
 const FACET_KEYS = ["kind", "source", "domain"];
 
-function selectionToFilters(selected: Record<string, string[]>): MetadataFilter[] {
+function selectionToFilters(
+  selected: Record<string, string[]>,
+): MetadataFilter[] {
   const filters: MetadataFilter[] = [];
   for (const key of FACET_KEYS) {
     for (const value of selected[key] || []) {
@@ -54,11 +60,21 @@ function pruneSelection(
   return changed ? next : null;
 }
 
-export default function ExploreView({ onView, onNavigateCommunity, onNavigateRetrieve }: ExploreViewProps) {
+export default function ExploreView({
+  onView,
+  revision = 0,
+  onNavigateCommunity,
+  onNavigateRetrieve,
+  onMetadataUpdated,
+}: ExploreViewProps) {
   const [facets, setFacets] = useState<FacetsResponse["facets"] | null>(null);
   const [facetsLoading, setFacetsLoading] = useState(true);
-  const [selectedFacetValues, setSelectedFacetValues] = useState<Record<string, string[]>>({});
-  const [collapsedFacets, setCollapsedFacets] = useState<Record<string, boolean>>({});
+  const [selectedFacetValues, setSelectedFacetValues] = useState<
+    Record<string, string[]>
+  >({});
+  const [collapsedFacets, setCollapsedFacets] = useState<
+    Record<string, boolean>
+  >({});
 
   const [sources, setSources] = useState<SourceSummary[]>([]);
   const [sourcesTotal, setSourcesTotal] = useState(0);
@@ -67,11 +83,14 @@ export default function ExploreView({ onView, onNavigateCommunity, onNavigateRet
   const [sourcesError, setSourcesError] = useState<string | null>(null);
 
   const [selectedSourceIds, setSelectedSourceIds] = useState<string[]>([]);
+  const [editingMetadata, setEditingMetadata] = useState(false);
 
   const [showWorkingSetPicker, setShowWorkingSetPicker] = useState(false);
   const [workingSets, setWorkingSets] = useState<WorkingSet[]>([]);
   const [newWorkingSetName, setNewWorkingSetName] = useState("");
-  const [workingSetPickerMode, setWorkingSetPickerMode] = useState<"create" | "add">("create");
+  const [workingSetPickerMode, setWorkingSetPickerMode] = useState<
+    "create" | "add"
+  >("create");
   const [selectedWorkingSetId, setSelectedWorkingSetId] = useState("");
 
   // Each facet is counted against the other facets' selections, so picking "youtube" in
@@ -88,9 +107,13 @@ export default function ExploreView({ onView, onNavigateCommunity, onNavigateRet
         if (pruned) setSelectedFacetValues(pruned);
       })
       .catch(() => {})
-      .finally(() => { if (active) setFacetsLoading(false); });
-    return () => { active = false; };
-  }, [selectedFacetValues]);
+      .finally(() => {
+        if (active) setFacetsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedFacetValues, revision]);
 
   useEffect(() => {
     let active = true;
@@ -106,13 +129,18 @@ export default function ExploreView({ onView, onNavigateCommunity, onNavigateRet
         setSourcesTotal(resp.total ?? 0);
       })
       .catch((e) => {
-        if (active) setSourcesError(e instanceof Error ? e.message : "Failed to load sources");
+        if (active)
+          setSourcesError(
+            e instanceof Error ? e.message : "Failed to load sources",
+          );
       })
       .finally(() => {
         if (active) setSourcesLoading(false);
       });
-    return () => { active = false; };
-  }, [sourcesOffset, selectedFacetValues]);
+    return () => {
+      active = false;
+    };
+  }, [sourcesOffset, selectedFacetValues, revision]);
 
   function toggleFacetValue(key: string, value: string) {
     setSourcesOffset(0);
@@ -127,7 +155,9 @@ export default function ExploreView({ onView, onNavigateCommunity, onNavigateRet
 
   function toggleSourceSelection(sourceId: string) {
     setSelectedSourceIds((prev) =>
-      prev.includes(sourceId) ? prev.filter((id) => id !== sourceId) : [...prev, sourceId],
+      prev.includes(sourceId)
+        ? prev.filter((id) => id !== sourceId)
+        : [...prev, sourceId],
     );
   }
 
@@ -176,31 +206,62 @@ export default function ExploreView({ onView, onNavigateCommunity, onNavigateRet
       setShowWorkingSetPicker(false);
       setSelectedSourceIds([]);
       setNewWorkingSetName("");
-    } catch {
-      // error silently
+    } catch (e) {
+      setSourcesError(
+        e instanceof Error ? e.message : "Unable to create working set",
+      );
+    }
+  }
+
+  async function handleAddToExisting() {
+    const set = workingSets.find((ws) => ws.id === selectedWorkingSetId);
+    if (!set) return;
+    try {
+      await updateWorkingSet(set.id, {
+        source_ids: [...new Set([...set.source_ids, ...selectedSourceIds])],
+      });
+      setShowWorkingSetPicker(false);
+      setSelectedSourceIds([]);
+    } catch (e) {
+      setSourcesError(
+        e instanceof Error ? e.message : "Unable to update working set",
+      );
     }
   }
 
   function sourceOrigin(s: SourceSummary): string {
-    return s.metadata?.source || s.metadata?.author || s.file_name || "Unknown";
+    return String(
+      s.metadata?.source || s.metadata?.author || s.file_name || "Unknown",
+    );
   }
 
   function sourceKind(s: SourceSummary): string {
-    return s.metadata?.kind || "unknown";
+    return String(s.metadata?.kind || "unknown");
   }
 
   const page = Math.floor(sourcesOffset / SOURCES_PAGE_SIZE) + 1;
   const pageCount = Math.max(1, Math.ceil(sourcesTotal / SOURCES_PAGE_SIZE));
-  const allOnPageSelected = sources.length > 0 && sources.every((s) => selectedSourceIds.includes(s.source_id));
+  const allOnPageSelected =
+    sources.length > 0 &&
+    sources.every((s) => selectedSourceIds.includes(s.source_id));
 
   return (
     <div className="content">
+      {editingMetadata ? (
+        <BulkMetadataEditor
+          sourceIds={selectedSourceIds}
+          onClose={() => setEditingMetadata(false)}
+          onSaved={onMetadataUpdated}
+        />
+      ) : null}
       <div className="explore-shell">
         <aside className="explore-facets" aria-label="Facet filters">
           <div className="explore-facets__header">
             <p className="eyebrow">Filters</p>
             <span className="facet-caption">
-              {Object.values(selectedFacetValues).some((values) => values.length > 0)
+              {Object.values(selectedFacetValues).some(
+                (values) => values.length > 0,
+              )
                 ? "counts follow your other selections"
                 : "counts are corpus-wide"}
             </span>
@@ -214,28 +275,45 @@ export default function ExploreView({ onView, onNavigateCommunity, onNavigateRet
                 if (!values || values.length === 0) return null;
                 const selected = selectedFacetValues[key] || [];
                 const collapsed = collapsedFacets[key] || false;
-                const sorted = [...values].sort((a, b) => a.value.localeCompare(b.value));
+                const sorted = [...values].sort((a, b) =>
+                  a.value.localeCompare(b.value),
+                );
                 return (
                   <div className="facet-group" key={key}>
-                    <h4 className="facet-group__label" onClick={() => setCollapsedFacets((prev) => ({ ...prev, [key]: !prev[key] }))} style={{ cursor: "pointer" }}>
+                    <button
+                      type="button"
+                      className="facet-group__label ghost-button"
+                      aria-expanded={!collapsed}
+                      onClick={() =>
+                        setCollapsedFacets((prev) => ({
+                          ...prev,
+                          [key]: !prev[key],
+                        }))
+                      }
+                    >
                       {collapsed ? "▸" : "▾"} {key}
-                    </h4>
+                    </button>
                     {!collapsed ? (
                       <ul className="facet-group__list">
                         {sorted.map((fv: FacetValue) => (
-                        <li className="facet-group__item" key={`${key}-${fv.value}`}>
-                          <label className="facet-checkbox">
-                            <input
-                              type="checkbox"
-                              checked={selected.includes(fv.value)}
-                              onChange={() => toggleFacetValue(key, fv.value)}
-                            />
-                            <span className="facet-checkbox__label">
-                              {fv.value || "(none)"}
-                            </span>
-                            <span className="facet-checkbox__count">{fv.count}</span>
-                          </label>
-                        </li>
+                          <li
+                            className="facet-group__item"
+                            key={`${key}-${fv.value}`}
+                          >
+                            <label className="facet-checkbox">
+                              <input
+                                type="checkbox"
+                                checked={selected.includes(fv.value)}
+                                onChange={() => toggleFacetValue(key, fv.value)}
+                              />
+                              <span className="facet-checkbox__label">
+                                {fv.value || "(none)"}
+                              </span>
+                              <span className="facet-checkbox__count">
+                                {fv.count}
+                              </span>
+                            </label>
+                          </li>
                         ))}
                       </ul>
                     ) : null}
@@ -251,7 +329,9 @@ export default function ExploreView({ onView, onNavigateCommunity, onNavigateRet
             <div>
               <p className="eyebrow">Sources</p>
               <h2>
-                {Object.values(selectedFacetValues).some((arr) => arr.length > 0)
+                {Object.values(selectedFacetValues).some(
+                  (arr) => arr.length > 0,
+                )
                   ? "Filtered"
                   : "Latest"}
               </h2>
@@ -262,6 +342,17 @@ export default function ExploreView({ onView, onNavigateCommunity, onNavigateRet
           {selectedSourceIds.length > 0 ? (
             <div className="selection-bar" aria-label="Selection actions">
               <span>{selectedSourceIds.length} selected</span>
+              <button
+                className="secondary-button"
+                type="button"
+                disabled={selectedSourceIds.length > 500}
+                onClick={() => setEditingMetadata(true)}
+              >
+                Edit metadata
+              </button>
+              {selectedSourceIds.length > 500 ? (
+                <span>Select up to 500 sources per edit.</span>
+              ) : null}
               <button
                 className="ghost-button"
                 type="button"
@@ -294,7 +385,11 @@ export default function ExploreView({ onView, onNavigateCommunity, onNavigateRet
           ) : null}
 
           {showWorkingSetPicker ? (
-            <div className="working-set-picker" role="dialog" aria-label="Working set picker">
+            <div
+              className="working-set-picker"
+              role="dialog"
+              aria-label="Working set picker"
+            >
               <div className="working-set-picker__header">
                 <h4>
                   {workingSetPickerMode === "create"
@@ -339,7 +434,7 @@ export default function ExploreView({ onView, onNavigateCommunity, onNavigateRet
                       {workingSets.map((ws) => (
                         <li key={ws.id}>
                           <button
-                            className="source-list__item"
+                            className={`source-list__item${selectedWorkingSetId === ws.id ? " source-list__item--active" : ""}`}
                             type="button"
                             onClick={() => setSelectedWorkingSetId(ws.id)}
                           >
@@ -349,16 +444,30 @@ export default function ExploreView({ onView, onNavigateCommunity, onNavigateRet
                       ))}
                     </ul>
                   )}
+                  <button
+                    className="primary-button"
+                    type="button"
+                    disabled={!selectedWorkingSetId}
+                    onClick={handleAddToExisting}
+                  >
+                    Add selected sources
+                  </button>
                 </div>
               )}
             </div>
           ) : null}
 
-          {sourcesLoading ? <p className="panel-state">Loading sources...</p> : null}
-          {sourcesError ? <p className="panel-state panel-state--error">{sourcesError}</p> : null}
+          {sourcesLoading ? (
+            <p className="panel-state">Loading sources...</p>
+          ) : null}
+          {sourcesError ? (
+            <p className="panel-state panel-state--error">{sourcesError}</p>
+          ) : null}
 
           {!sourcesLoading && !sourcesError && sources.length === 0 ? (
-            <p className="panel-state">No sources match these facets — clear filters</p>
+            <p className="panel-state">
+              No sources match these facets — clear filters
+            </p>
           ) : null}
 
           <div className="source-list">
@@ -371,6 +480,7 @@ export default function ExploreView({ onView, onNavigateCommunity, onNavigateRet
                   <label className="facet-checkbox">
                     <input
                       type="checkbox"
+                      aria-label={`Select ${sourceTitle(item)}`}
                       checked={selectedSourceIds.includes(item.source_id)}
                       onChange={() => toggleSourceSelection(item.source_id)}
                     />
@@ -384,7 +494,10 @@ export default function ExploreView({ onView, onNavigateCommunity, onNavigateRet
                       {sourceTitle(item)}
                     </span>
                     <span className="source-list__meta">
-                      <span>{sourceOrigin(item)} · {sourceKind(item)} · {sourceDate(item)}</span>
+                      <span>
+                        {sourceOrigin(item)} · {sourceKind(item)} ·{" "}
+                        {sourceDate(item)}
+                      </span>
                       <span className="source-list__id">{item.source_id}</span>
                     </span>
                   </button>
@@ -398,7 +511,11 @@ export default function ExploreView({ onView, onNavigateCommunity, onNavigateRet
               className="source-paginator__button"
               disabled={page <= 1 || sourcesLoading}
               type="button"
-              onClick={() => setSourcesOffset((prev) => Math.max(0, prev - SOURCES_PAGE_SIZE))}
+              onClick={() =>
+                setSourcesOffset((prev) =>
+                  Math.max(0, prev - SOURCES_PAGE_SIZE),
+                )
+              }
             >
               Previous
             </button>
@@ -409,14 +526,18 @@ export default function ExploreView({ onView, onNavigateCommunity, onNavigateRet
                   checked={allOnPageSelected}
                   onChange={handleSelectAll}
                 />
-                <span>Page {page} of {pageCount}</span>
+                <span>
+                  Page {page} of {pageCount}
+                </span>
               </label>
             </span>
             <button
               className="source-paginator__button"
               disabled={page >= pageCount || sourcesLoading}
               type="button"
-              onClick={() => setSourcesOffset((prev) => prev + SOURCES_PAGE_SIZE)}
+              onClick={() =>
+                setSourcesOffset((prev) => prev + SOURCES_PAGE_SIZE)
+              }
             >
               Next
             </button>

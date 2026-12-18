@@ -103,7 +103,7 @@ def test_health_endpoint_reports_ready(mock_conn, mock_graph_driver):
 def test_lifespan_survives_schema_reconciliation_failure(mock_reconcile):
     mock_reconcile.side_effect = RuntimeError("memgraph unreachable")
 
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(), raise_server_exceptions=False) as client:
         response = client.get("/api/health")
 
     # The app must finish starting even when reconciliation fails; the health

@@ -78,7 +78,7 @@ class RetrieveRequest(BaseModel):
     filters: MetadataFilters = Field(default_factory=dict, description=_FILTERS_DESCRIPTION)
     seed_count: Optional[int] = Field(default=None, gt=0, description="Maximum number of seed chunks used for graph expansion")
     result_count: Optional[int] = Field(default=None, gt=0, description="Maximum number of final results to return")
-    rrf_k: Optional[int] = Field(default=None, gt=0, description="Reciprocal Rank Fusion parameter; higher values give more weight to dense results")
+    rrf_k: Optional[int] = Field(default=None, gt=0, description="Reciprocal Rank Fusion constant; higher values flatten differences between rank positions across the combined result lists")
     entity_confidence_threshold: Optional[float] = Field(default=None, ge=0.0, le=1.0, description="Minimum chunk-to-entity MENTIONS confidence (the entity-audit salience; 1.0 for unaudited mentions) for an entity to be used in graph expansion")
     first_hop_similarity_threshold: Optional[float] = Field(default=None, ge=0.0, le=1.0, description="Maximum similarity distance for first-hop entity expansion")
     second_hop_similarity_threshold: Optional[float] = Field(default=None, ge=0.0, le=1.0, description="Maximum similarity distance for second-hop entity expansion")
@@ -97,7 +97,7 @@ class SearchOptions(BaseModel):
 class RetrieveOptions(BaseModel):
     seed_count: Optional[int] = Field(default=None, gt=0, description="Maximum number of seed chunks used for graph expansion")
     result_count: Optional[int] = Field(default=None, gt=0, description="Maximum number of final results to return")
-    rrf_k: Optional[int] = Field(default=None, gt=0, description="Reciprocal Rank Fusion parameter; higher values give more weight to dense results")
+    rrf_k: Optional[int] = Field(default=None, gt=0, description="Reciprocal Rank Fusion constant; higher values flatten differences between rank positions across the combined result lists")
     entity_confidence_threshold: Optional[float] = Field(default=None, ge=0.0, le=1.0, description="Minimum chunk-to-entity MENTIONS confidence (the entity-audit salience; 1.0 for unaudited mentions) for an entity to be used in graph expansion")
     first_hop_similarity_threshold: Optional[float] = Field(default=None, ge=0.0, le=1.0, description="Maximum similarity distance for first-hop entity expansion")
     second_hop_similarity_threshold: Optional[float] = Field(default=None, ge=0.0, le=1.0, description="Maximum similarity distance for second-hop entity expansion")

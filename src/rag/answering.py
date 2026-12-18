@@ -41,6 +41,7 @@ def stream_answer(
     entity_confidence_threshold: float | None,
     first_hop_similarity_threshold: float | None,
     second_hop_similarity_threshold: float | None,
+    trace: bool = False,
 ) -> Iterator[str]:
     if not _is_supported_model(model):
         raise ValueError(f"Unsupported answer model: {model}")
@@ -55,7 +56,7 @@ def stream_answer(
         entity_confidence_threshold=entity_confidence_threshold,
         first_hop_similarity_threshold=first_hop_similarity_threshold,
         second_hop_similarity_threshold=second_hop_similarity_threshold,
-        trace=False,
+        trace=trace,
         trace_printer=None,
     )
 
